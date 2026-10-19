@@ -181,6 +181,9 @@ internal sealed class FFmpegVideoPlayer(string ffmpegPath, string videoPath) : I
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
+            // 再生対象ファイルからネットワークプロトコルへ派生させない。
+            start.ArgumentList.Add("-protocol_whitelist");
+            start.ArgumentList.Add("file,pipe");
             foreach (string argument in arguments) start.ArgumentList.Add(argument);
             Process process = new() { StartInfo = start };
             try

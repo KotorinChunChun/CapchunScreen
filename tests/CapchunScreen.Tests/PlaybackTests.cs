@@ -52,6 +52,19 @@ internal static class PlaybackTests
 
     internal static async Task RunAsync(string ffmpegPath, string outputDirectory, Action<bool, string> check)
     {
+        using (var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            string path = Path.Combine(outputDirectory, "外部参照を含む動画.m3u8");
+            await File.WriteAllTextAsync(path, $"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:1,\nhttp://127.0.0.1:{port}/segment.ts\n#EXT-X-ENDLIST\n");
+            await using FFmpegVideoPlayer untrusted = new(ffmpegPath, path);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            bool denied = false;
+            try { await untrusted.InitializeAsync(deadline.Token); }
+            catch (IOException error) when (error.Message.Contains("whitelist", StringComparison.OrdinalIgnoreCase)) { denied = true; }
+            check(denied && !listener.Pending(), "動画内の外部参照はネットワーク接続前に拒否");
+        }
         string directory = Path.Combine(outputDirectory, $"playback-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         string redPath = Path.Combine(directory, "赤い短い動画.mp4");
