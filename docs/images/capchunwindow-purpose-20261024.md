@@ -63,4 +63,3 @@ Never mention virtual camera, streaming, Unity Capture, Python, migration histor
 Do not claim direct JSON/subtitle export or automatic whole-OS replay. Subtitle/voice/comment features must be visually attributed to ChulipVideo.
 Do not write extra text or tiny filler labels. Japanese text must be spelled correctly and fit in its panel. No watermarks.
 ```
-
