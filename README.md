@@ -42,12 +42,13 @@ SSCapture、OperationRecorder、CapchunWindowの役割の違いは、KotorinToys
 
 Windows 11 x64とH.264（libx264）対応FFmpegが必要です。ソースからの開発起動には.NET 10 SDKを使います。
 
+リポジトリのフォルダーで次を実行します。
+
 ```powershell
-cd C:\develop\KotorinToys\tools\CapchunScreen
 pwsh -File dev/scripts/start.ps1
 ```
 
-初回は「設定」で`ffmpeg.exe`と録画の保存先を指定します。FFmpegはEXEの隣・EXEから見た`.tools/ffmpeg/bin/`・PATHからも検出します。既存のFFmpegを使って起動する場合は、`start.ps1 -FfmpegPath <ffmpeg.exeの絶対パス>`でも指定できます。FFmpegの自動ダウンロードやドライバー導入は行いません。
+初回は「設定」で`ffmpeg.exe`と録画の保存先を指定します。FFmpegはEXEの隣・EXEから見た`.tools/ffmpeg/bin/`・PATHの絶対パス項目からも検出します。既存のFFmpegを使って起動する場合は、`start.ps1 -FfmpegPath <ffmpeg.exeの絶対パス>`でも指定できます。FFmpegの自動ダウンロードやドライバー導入は行いません。
 
 ## 主な機能
 
@@ -61,11 +62,11 @@ pwsh -File dev/scripts/start.ps1
 - 最大16本の動画の各現在位置からの同時再生、全体・個別の一時停止とシーク、YouTubeに近いキー操作。
 - Unity Captureの公式配布先と登録・解除手順を表示する導入ガイド。
 
-音声録音、動画編集、入力演出の再生時重畳は含みません。同時再生は音声なしです。仮想カメラは発表時の操作風景を共有する補助機能で、利用には別途Unity Captureドライバーが必要です。KotorinToys 0.1.2以降の本体からの導入・更新・削除と起動管理に対応します。FFmpegやドライバーは同梱しません。機密入力を含む録画・操作記録には使用しないでください。
+音声録音、動画編集、入力演出の再生時重畳は含みません。同時再生は音声なしです。仮想カメラは発表時の操作風景を共有する補助機能で、利用には別途Unity Captureドライバーが必要です。KotorinToys 0.1.2以降の本体からの導入・更新・削除と起動管理に対応します。FFmpegやドライバーは同梱しません。パスワード入力欄を検出した間と判定できない間のキー操作はTSVに記録しません。ただし判定できない入力欄もあり、画面の映像は保護しないため、機密入力を含む録画・操作記録には使用しないでください。
 
 内蔵動画再生はfile/pipeだけを許可し、ファイル内プレイリストからのHTTP等の接続を拒否します。信頼できる最新のFFmpegを指定してください。これは未知のメディア脆弱性やOSサンドボックスを保証するものではありません。
 
-[使い方](docs/users-guide.md) / [開発・検証](docs/developers-guide.md) / [v0.1.2実装報告](dev/history/v0.1.2/v0.1.2-imp.md)
+[使い方](docs/users-guide.md) / [開発・検証](docs/developers-guide.md) / [v0.1.2実装報告](dev/history/v0.1.2/v0.1.2-imp.md) / [v0.1.2公開後のレビュー修正](dev/history/v0.1.3/v0.1.3-imp.md)
 
 ## KotorinToys管理連携（2026-10-15追加）
 
