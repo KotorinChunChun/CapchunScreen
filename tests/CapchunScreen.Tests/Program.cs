@@ -20,6 +20,13 @@ internal static class Program
             string version = typeof(CapchunScreen.UI.WindowTitle).Assembly.GetName().Version!.ToString(3);
             var output = Argument(args, "--output") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, $"../../../../../dev/history/v{version}/logs", $"logic-{DateTime.Now:yyyyMMdd-HHmmss}"));
             Directory.CreateDirectory(output);
+            if (args.Contains("--management-tests"))
+            {
+                ManagementTests.Run(Path.Combine(output, "management-settings"));
+                ManagementTests.RunRequestLimit(Check);
+                Console.WriteLine($"結果: 成功 {passed} / 失敗 {failed}");
+                return failed == 0 ? 0 : 1;
+            }
             ManagementTests.Run(Path.Combine(output, "management-settings"));
             InputTests.Run(Check);
             InputProtectionTests.Run(Check);
