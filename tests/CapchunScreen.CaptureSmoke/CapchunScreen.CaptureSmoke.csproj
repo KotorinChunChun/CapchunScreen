@@ -6,11 +6,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/CapchunScreen/Capture/*.cs" Link="Capture/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../src/CapchunScreen/CapchunScreen.csproj" />
   </ItemGroup>
 </Project>

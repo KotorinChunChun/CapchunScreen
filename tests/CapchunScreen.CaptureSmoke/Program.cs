@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using CapchunScreen.Capture;
+using CapchunScreen.UI;
 
 namespace CapchunScreen.CaptureSmoke;
 
@@ -8,9 +9,16 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length != 1)
+        bool recordScene = args.Length == 3 && args[0] == "--record-scene";
+        if (!recordScene && (args.Length != 1 || args[0].StartsWith("--") && args[0] is not ("--scene" or "--password-scene")))
         {
             Console.Error.WriteLine("使用方法: CapchunScreen.CaptureSmoke.exe <証跡フォルダー>、--scene または --password-scene");
+            Console.Error.WriteLine("録画検証: CapchunScreen.CaptureSmoke.exe --record-scene <証跡フォルダー> <ffmpeg.exeの絶対パス>");
+            return 2;
+        }
+        if (recordScene && (!Path.IsPathFullyQualified(args[2]) || !File.Exists(args[2])))
+        {
+            Console.Error.WriteLine("導入済みのffmpeg.exeを絶対パスで指定してください。");
             return 2;
         }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -21,28 +29,41 @@ internal static class Program
             Application.Run(scene);
             return 0;
         }
-        var directory = Path.GetFullPath(args[0]);
+        var directory = Path.GetFullPath(recordScene ? args[1] : args[0]);
         Directory.CreateDirectory(directory);
-        int exitCode = 1;
-        using var target = new Form
+        var guard = new DesktopAccessGuard(Path.Combine(directory, "diagnostics"));
+        var access = guard.Check(force: true);
+        if (!access.Available)
         {
-            Text = "キャプチャ検証用 - CapchunScreen - ver 0.1.0",
+            Console.Error.WriteLine($"デスクトップに接続できません: {access.SessionState} / {access.Operation} ({access.NativeError}) / 診断: {guard.DiagnosticPath}");
+            return 3;
+        }
+        int exitCode = 1;
+        using var target = new TestForm
+        {
+            Text = WindowTitle.Create("キャプチャ検証用"),
             BackColor = Color.FromArgb(30, 190, 70), ClientSize = new Size(480, 300),
             StartPosition = FormStartPosition.Manual, Location = new Point(80, 100),
             FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false
         };
-        using var occluder = new Form
+        using var occluder = new TestForm
         {
-            Text = "重なり検証用 - CapchunScreen - ver 0.1.0", BackColor = Color.Magenta,
+            Text = WindowTitle.Create("重なり検証用"), BackColor = Color.Magenta,
             ClientSize = new Size(300, 180), StartPosition = FormStartPosition.Manual,
-            Location = new Point(140, 150), FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false
+            Location = new Point(140, 150), FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true
         };
         target.Shown += async (_, _) =>
         {
             try
             {
                 var captureTarget = new CaptureTarget($"window:{target.Handle:X}", target.Text, CaptureKind.Window, target.Handle, target.Bounds);
-                using var source = CaptureFactory.Create(captureTarget, true);
+                if (recordScene)
+                {
+                    await RecordingSmoke.RunAsync(target, captureTarget, guard, directory, args[2]);
+                    exitCode = 0;
+                    return;
+                }
+                using var source = CaptureFactory.Create(captureTarget, true, guard);
                 using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
                 await Task.Delay(200);
                 using (var frame = await Task.Run(() => source.Capture(cancellation.Token)))
@@ -58,11 +79,15 @@ internal static class Program
                     RequireGreen(exclusive.Image, "他窓が重なったWGC");
                     exclusive.Image.Save(Path.Combine(directory, "wgc-occluded.png"), ImageFormat.Png);
                 }
-                using (var desktop = CaptureFactory.Create(captureTarget, false))
+                using (var desktop = CaptureFactory.Create(captureTarget, false, guard))
                 using (var frame = desktop.Capture(cancellation.Token))
                 {
-                    var color = frame.Image.GetPixel(150, 100);
-                    if (color.R < 180 || color.B < 180 || color.G > 100) throw new InvalidDataException("GDI対照画像に重ねた窓がありません。");
+                    var overlap = Rectangle.Intersect(frame.Bounds, occluder.Bounds);
+                    if (overlap.IsEmpty) throw new InvalidDataException("GDI対照用の2窓が重なっていません。");
+                    var color = frame.Image.GetPixel(overlap.Left - frame.Bounds.Left + overlap.Width / 2,
+                        overlap.Top - frame.Bounds.Top + overlap.Height / 2);
+                    if (color.R < 180 || color.B < 180 || color.G > 100)
+                        throw new InvalidDataException($"GDI対照画像に重ねた窓がありません: {color} / 取得範囲: {frame.Bounds} / 重ねた窓: {occluder.Bounds}");
                     frame.Image.Save(Path.Combine(directory, "gdi-occluded.png"), ImageFormat.Png);
                 }
                 occluder.Hide();
@@ -109,11 +134,11 @@ internal static class Program
                 try { using var unexpected = source.Capture(cancelled.Token); }
                 catch (OperationCanceledException) { cancellationRejected = true; }
                 if (!cancellationRejected) throw new InvalidDataException("キャンセル要求が反映されませんでした。");
-                using (var closedTarget = new Form { Text = "終了検証用", ClientSize = new Size(160, 120), ShowInTaskbar = false })
+                using (var closedTarget = new TestForm { Text = WindowTitle.Create("終了検証用"), ClientSize = new Size(160, 120), ShowInTaskbar = false })
                 {
                     closedTarget.Show();
                     var closedCaptureTarget = new CaptureTarget("closed", closedTarget.Text, CaptureKind.Window, closedTarget.Handle, closedTarget.Bounds);
-                    using var closedSource = CaptureFactory.Create(closedCaptureTarget, true);
+                    using var closedSource = CaptureFactory.Create(closedCaptureTarget, true, guard);
                     closedTarget.Close();
                     await Task.Delay(100);
                     bool closedRejected = false;
@@ -135,6 +160,8 @@ internal static class Program
         Application.Run(target);
         return exitCode;
     }
+
+    private sealed class TestForm : BrandedForm;
 
     private static void RequireGreen(Bitmap bitmap, string name)
     {

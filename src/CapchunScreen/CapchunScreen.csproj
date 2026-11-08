@@ -22,7 +22,10 @@
     <ApplicationIcon>assets/CapchunScreen.ico</ApplicationIcon>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup><InternalsVisibleTo Include="CapchunScreen.Tests" /></ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CapchunScreen.Tests" />
+    <InternalsVisibleTo Include="CapchunScreen.CaptureSmoke" />
+  </ItemGroup>
   <!-- UseWPFは暗黙のSystem.IOを外すため、WinFormsだけの時と同じ名前空間を明示する。 -->
   <ItemGroup><Using Include="System.IO" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="assets/CapchunScreen.ico" LogicalName="CapchunScreen.AppIcon.ico" /></ItemGroup>
