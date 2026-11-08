@@ -10,6 +10,16 @@ pwsh -File dev/scripts/test.ps1 -FfmpegPath C:\path\ffmpeg.exe -FfprobePath C:\p
 
 通常テストは入力・設定・ファイル操作の合成データ、非表示画面の配置と再生状態を扱う。入力フックの開始・再設置・別スレッドからの終了だけは実際の低レベルフックを短時間設置して検査する。入力内容は判定に使わず、ファイルへ保存しない。FFmpeg引数を渡すと合成映像を実際にMP4/MKVへ保存し、デコードとフレーム数、時刻で内容の変わる映像のシーク、16デコーダーの同時取得と終了を検査する。実行結果は製品版情報に対応する`dev/history/vX.Y.Z/logs/tests-*/`に置く。`test.ps1 -Version v0.1.3`のように対象版を明示できる。Unity Captureの合成受信テストは[仮想カメラの開発時の確認](virtual-camera.md#開発時の確認)を参照する。
 
+## 録画の開始・停止と保存をCLIで確認
+
+上記の `test.ps1 -FfmpegPath … -FfprobePath …` を使う。両方に導入済み実行ファイルの絶対パスを指定し、開発中の対象版へ結果を残す場合は `-Version vX.Y.Z` を追加する。
+
+停止テストは、合成映像と指定済みのクリック・キーを通常の録画処理へ渡し、複数のフレームを書いた後に停止要求を送る。完成したMP4と同名TSVだけが録画一覧の取得処理に現れること、TSVのイベント・時刻・行数、MP4全体のデコードと実フレーム数を照合する。コンソールの「停止検証」にファイルのパスとフレーム数が出る。成果物は実行先の `logs/tests-*/録画停止/` にあり、普段の設定・録画先・履歴は使わない。
+
+この確認にアプリ画面の操作は不要。実ウィンドウの対象選択、WGC取得、ホットキーやボタンからの停止、一覧の表示は、合成入力の停止テストとは別に確認する。
+
+## 実ウィンドウのキャプチャ検証
+
 ```powershell
 dotnet build tests/CapchunScreen.CaptureSmoke/CapchunScreen.CaptureSmoke.csproj
 ./tests/CapchunScreen.CaptureSmoke/bin/Debug/net10.0-windows10.0.19041.0/CapchunScreen.CaptureSmoke.exe dev/history/v0.1.2/logs/capture-local

@@ -4,6 +4,7 @@ using System.Text.Json;
 using CapchunScreen.Capture;
 using CapchunScreen.Input;
 using CapchunScreen.Recording;
+using CapchunScreen.Storage;
 
 namespace CapchunScreen.Tests;
 
@@ -94,18 +95,15 @@ internal static class Program
         await Decode(ffmpeg, slowResult.VideoPath);
         Check(true, "MKVを実デコード");
 
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        await CheckRecordingStopAsync(ffmpeg, ffprobe, root, options);
+
         using var source = new SyntheticSource();
-        var stopped = await new RecordingSession().RunAsync(source, null, 0, options with
-        { MaximumDuration = TimeSpan.Zero, RecordInput = false }, stop.Token);
-        Check(File.Exists(stopped.VideoPath) && stopped.Frames > 0, "手動停止相当のcancelで正常保存");
-        await Decode(ffmpeg, stopped.VideoPath);
         using var broken = new FailingSource();
         var failure = false;
         try { await new RecordingSession().RunAsync(broken, new SyntheticInput(), 0, options, CancellationToken.None); }
         catch (InvalidOperationException) { failure = true; }
         Check(failure, "取得中のエラーを呼出側へ通知");
-        Check(Directory.GetFiles(options.OutputDirectory).Count(p => p.EndsWith(".mp4") && !Path.GetFileName(p).StartsWith('.')) == 2,
+        Check(RecordingFiles.List(options.OutputDirectory).Count(file => Path.GetExtension(file.VideoPath) == ".mp4") == 1,
             "失敗を完成MP4として一覧に公開しない");
 
         using var canceled = new CancellationTokenSource(); canceled.Cancel();
@@ -124,6 +122,48 @@ internal static class Program
             catch (ArgumentException) { rejected = true; }
             Check(rejected, "範囲外の録画設定を開始前に拒否");
         }
+    }
+
+    private static async Task CheckRecordingStopAsync(string ffmpeg, string? ffprobe, string root, RecordingOptions options)
+    {
+        string directory = Path.Combine(root, "録画停止");
+        TimeSpan limit = TimeSpan.FromSeconds(10);
+        using var stop = new CancellationTokenSource();
+        using var source = new SyntheticSource();
+        int previews = 0;
+        var result = await new RecordingSession().RunAsync(source, new SyntheticInput(), 0, options with
+        {
+            OutputDirectory = directory, MaximumDuration = limit, RecordInput = true
+        }, stop.Token, image =>
+        {
+            image.Dispose();
+            // 開始処理の所要時間に頼らず、実際に複数フレームを書いてから停止を要求する。
+            if (++previews == 3)
+                stop.Cancel();
+        });
+
+        Check(stop.IsCancellationRequested && result.InterruptionReason is null &&
+            result.Frames >= 3 && result.DurationSeconds < limit.TotalSeconds,
+            "合成映像の録画開始後に停止を要求し、時間上限より前に正常終了");
+
+        var recordings = RecordingFiles.List(directory);
+        Check(recordings.Count == 1 && recordings[0].VideoPath == result.VideoPath &&
+            recordings[0].Bytes > 0 && recordings[0].TsvPath == result.TsvPath &&
+            Directory.GetFiles(directory).Length == 2,
+            "停止後は録画一覧に完成したMP4と同名TSVの組だけを公開");
+        var lines = result.TsvPath is { } tsv && File.Exists(tsv) ? File.ReadAllLines(tsv) : [];
+        var rows = lines.Skip(1).Select(line => line.Split('\t')).ToArray();
+        Check(lines.FirstOrDefault() == "timestamp\tframe\tx\ty\tclick\tkeys" && rows.LongLength == result.Frames &&
+            rows.Select((row, i) => row.Length == 6 &&
+                row[0] == (i / (double)options.FramesPerSecond).ToString("F3", CultureInfo.InvariantCulture) &&
+                row[1] == i.ToString(CultureInfo.InvariantCulture)).All(valid => valid),
+            "停止後のTSVは映像と同じフレーム数・時刻で保存");
+        Check(rows.Any(row => row is [_, _, "10", "20", "L-Click", "Ctrl,C"]),
+            "停止後のTSVに指定した合成クリックとキーを保存");
+        await Decode(ffmpeg, result.VideoPath);
+        Check(true, "停止で確定したMP4の全フレームを実デコード");
+        if (ffprobe is not null) await Probe(ffprobe, result.VideoPath, result.Frames, options.FramesPerSecond);
+        Console.WriteLine($"停止検証: {result.Frames}フレーム / 動画: {result.VideoPath} / 操作履歴: {result.TsvPath}");
     }
 
     private static void OddSizeTests()
