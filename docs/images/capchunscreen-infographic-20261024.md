@@ -1,23 +1,23 @@
-# CapchunWindow インフォグラフィック
+# CapchunScreen インフォグラフィック
 
-この画像は目的・背景の見直し前の機能紹介です。現行の紹介画像は[目的と活用のインフォグラフィック](capchunwindow-purpose-20261024.md)を参照してください。
+この画像は目的・背景の見直し前の機能紹介です。現行の紹介画像は[目的と活用のインフォグラフィック](capchunscreen-purpose-20261024.md)を参照してください。
 
-2026年10月24日作成。READMEの現行機能を紹介する画像。実画面のスクリーンショットではなく説明用イラスト。
+2026年10月24日作成。READMEの機能を紹介するイラストで、実画面のスクリーンショットではありません。2026年11月16日に、組み込み画像編集でタイトルをCapchunScreenに変更しました。
 
-- 完成版: [16:9 SVG（1920×1080）](capchunwindow-infographic-16x9-20261024.svg)
-- 画像生成出力: [PNG](capchunwindow-infographic-20261024.png)（1672×941）。生成ツールが指定寸法を丸めるため、SVGの16:9キャンバス内に縦横比を保って埋め込んだ。PNGの内容自体は加工していない。
+- 完成版: [16:9 SVG（1920×1080）](capchunscreen-infographic-16x9-20261024.svg)
+- 画像生成出力: [PNG](capchunscreen-infographic-20261024.png)（1672×941）。生成ツールが指定寸法を丸めるため、SVGの16:9キャンバス内に縦横比を保って埋め込んだ。PNGの内容自体は加工していない。
 - 方式: imagegenスキル、組み込み画像生成ツール。外部API・CLIは不使用。
 - 確認: 日本語表記、機能と前提条件、画像の欠け、SVGの寸法と埋め込みデータを確認。製品コードの変更はないためビルド・GUIテストは対象外。
 - アイコン案の採用判断は含まない。
 
-## 生成プロンプト
+## 生成時のプロンプト（製品名は現行表記）
 
 ```text
 Use case: infographic-diagram
-Create ONE polished Japanese product infographic for the Windows desktop application CapchunWindow.
+Create ONE polished Japanese product infographic for the Windows desktop application CapchunScreen.
 Canvas must be exactly 16:9 landscape, 2560 x 1440 pixels. Entire composition has comfortable safe margins.
 Visual style: crisp premium editorial infographic, light ivory background, dark navy typography, cyan and teal interface accents, small coral-red recording dots, refined flat vector-style illustrations rendered as a finished raster artwork. Restrained shadows, strong hierarchy, beautiful legible Japanese sans-serif type. Plenty of whitespace. Professional software feature overview; no photorealistic laptop or people.
-Main title at top left, exact: "CapchunWindow"
+Main title at top left, exact: "CapchunScreen"
 Large subtitle below, exact: "画面を録る。操作を残す。映像を並べる。"
 Small category label: "Windows画面録画ツール"
 

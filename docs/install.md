@@ -1,6 +1,6 @@
 # インストールと削除
 
-Windows 11 x64向けの未署名開発版です。[CapchunWindow Releases](https://github.com/KotorinChunChun/CapchunWindow/releases)の`CapchunWindow-0.1.2-setup.exe`を使用します。.NET Desktop Runtimeは同梱しています。KotorinToys 0.1.2以降からも公開版を照合して導入・更新・削除できます。
+CapchunScreen名のインストーラーは未公開です。[旧名で公開済みのv0.1.2](https://github.com/KotorinChunChun/CapchunWindow/releases/tag/v0.1.2)の配布ファイル名は `CapchunWindow-0.1.2-setup.exe` です。Windows 11 x64向けの未署名開発版で、.NET Desktop Runtimeを同梱しています。改名後の本体カタログから、この旧インストーラーを新しい名前の配布物として取得・実行することはありません。
 
 利用者単位へ導入し、スタートメニューに登録します。更新時は製品識別と正常停止を確認し、録画・処理中に終了を拒否した場合は中止します。設定・録画・TSVはインストール／削除時も保持します。削除はWindowsの「インストールされているアプリ」またはKotorinToysから行います。設定・保存先は[使い方](users-guide.md)を参照してください。
 

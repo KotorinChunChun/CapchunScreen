@@ -56,7 +56,7 @@ public sealed class InputMonitor : IInputSource, IInputHealth, IDisposable
         _mouseCallback = MouseCallback;
         _focusCallback = FocusCallback;
         _protection = protection ?? new InputProtectionMonitor();
-        _thread = new Thread(RunHookThread) { IsBackground = true, Name = "CapchunWindow input hook", Priority = ThreadPriority.AboveNormal };
+        _thread = new Thread(RunHookThread) { IsBackground = true, Name = "CapchunScreen input hook", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
         try
         {

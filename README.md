@@ -1,4 +1,4 @@
-# CapchunWindow
+# CapchunScreen
 
 設定作業やアプリの操作、サーバーの設定手順を、**操作風景の動画と、同じ時間軸のマウス・キー入力イベント**として残すWindows用ツールです。複雑な操作の流れを正確に記録し、動画マニュアル、手順の振り返り、AIへ渡すコンテキストとして再利用することを目的としています。
 
@@ -20,7 +20,7 @@
 - **手順の振り返りと改善**：複数回の記録を見比べ、不要な操作やより良い順序を検討し、採用する手順を決めます。
 - **AI向けコンテキストの蓄積**：映像に同期した操作ログを構造化データとして保存し、AIや他のソフトウェアが読み込み、分析・転用できる形で貯めていきます。
 
-記録データはTSV・JSONなどの構造化形式や字幕として活用する方針です。**現在のCapchunWindowの操作ログ直接出力はTSVです。JSON形式の操作ログ出力・字幕の直接出力は、現行機能には含まれません。** 動画編集ソフトで字幕を表示して構成することも想定しています。
+記録データはTSV・JSONなどの構造化形式や字幕として活用する方針です。**現在のCapchunScreenの操作ログ直接出力はTSVです。JSON形式の操作ログ出力・字幕の直接出力は、現行機能には含まれません。** 動画編集ソフトで字幕を表示して構成することも想定しています。
 
 ### ChulipVideoとの連携
 
@@ -30,15 +30,15 @@
 
 連続した操作を動画で残せる一方、長時間・高画質の記録ではデータ容量が大きくなります。記録する範囲・時間・画質と、必要な入力イベントを事前に選ぶ運用が重要です。
 
-SSCapture、OperationRecorder、CapchunWindowの役割の違いは、KotorinToysの[画面・操作記録ツールの使い分け](../../docs/recording-tools.md)にまとめています。
+SSCapture、OperationRecorder、CapchunScreenの役割の違いは、KotorinToysの[画面・操作記録ツールの使い分け](../../docs/recording-tools.md)にまとめています。
 
-![CapchunWindowの目的と活用の流れ](docs/images/capchunwindow-purpose-20261024.png)
+![CapchunScreenの目的と活用の流れ](docs/images/capchunscreen-purpose-20261024.png)
 
-[16:9版インフォグラフィック](docs/images/capchunwindow-purpose-16x9-20261024.svg)
+[16:9版インフォグラフィック](docs/images/capchunscreen-purpose-16x9-20261024.svg)
 
 ## 起動
 
-[公開Releases](https://github.com/KotorinChunChun/CapchunWindow/releases)の`CapchunWindow-0.1.2-setup.exe`で利用者単位に導入できます。.NETランタイム同梱の未署名開発版です。設定・録画・TSVは更新・削除時も保持します。[導入・依存物・注意事項](docs/install.md)を確認してください。
+CapchunScreen名のインストーラーは未公開です。[公開済みの旧版と導入時の注意事項](docs/install.md)を参照してください。
 
 Windows 11 x64とH.264（libx264）対応FFmpegが必要です。
 
@@ -46,7 +46,7 @@ Windows 11 x64とH.264（libx264）対応FFmpegが必要です。
 
 ## 画像で見る録画の手順
 
-以下は0.1.2系の画面です。青・緑のウィンドウは説明用のサンプルです。
+以下は名称変更前のv0.1.2で撮影した画面です。タイトルバーやサンプルの録画名には旧名が表示されています。青・緑のウィンドウは説明用のサンプルです。
 
 ### 1. 対象を選ぶ
 

@@ -211,7 +211,7 @@ internal sealed class InputProtectionMonitor : IDisposable
     {
         _inspectorFactory = inspectorFactory ?? (() => new WindowsInputProtectionInspector());
         _timeline = timeline ?? new InputProtectionTimeline();
-        _thread = new Thread(Run) { IsBackground = true, Name = "CapchunWindow input protection" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "CapchunScreen input protection" };
         _thread.Start();
     }
 

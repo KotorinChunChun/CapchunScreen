@@ -45,7 +45,7 @@ dotnet build tests/CapchunScreen.CaptureSmoke/CapchunScreen.CaptureSmoke.csproj
 
 同じhelperの`--scene`は閉じるまで動く録画試験用窓。実UI検証ではこれを対象に選ぶ。`--password-scene`は入力欄をパスワード欄にした同じ窓で、パスワード入力のキーがTSVと入力テストに出ないことの確認に使う。検証では実際のパスワードを入力しない。テスト用設定を分離して起動する場合は`start.ps1 -SettingsDirectory <対象版logs内の設定フォルダー> -FfmpegPath <絶対パス>`を使う。
 
-実施済みのテスト件数、録画したMP4とTSVの照合、実操作動画の台帳と未検証範囲は[v0.1.2の実装報告](../dev/history/v0.1.2/v0.1.2-imp.md)と[公開後のレビュー修正](../dev/history/v0.1.3/v0.1.3-imp.md)に記録する。操作風景の録画と、CapchunWindow自身が生成した動画は別の証跡として扱う。
+実施済みのテスト件数、録画したMP4とTSVの照合、実操作動画の台帳と未検証範囲は[v0.1.2の実装報告](../dev/history/v0.1.2/v0.1.2-imp.md)と[公開後のレビュー修正](../dev/history/v0.1.3/v0.1.3-imp.md)に記録する。操作風景の録画と、CapchunScreen自身が生成した動画は別の証跡として扱う。
 
 ## CLIで確認できる機能と残る実環境確認
 
