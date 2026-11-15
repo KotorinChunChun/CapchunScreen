@@ -96,6 +96,7 @@ internal static class Program
         Check(true, "MKVを実デコード");
 
         await CheckRecordingStopAsync(ffmpeg, ffprobe, root, options);
+        await MicrophoneRecordingTests.RunAsync(ffmpeg, ffprobe, root, result.VideoPath, Check);
 
         using var source = new SyntheticSource();
         using var broken = new FailingSource();

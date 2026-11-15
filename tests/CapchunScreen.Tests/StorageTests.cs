@@ -19,12 +19,18 @@ internal static class StorageTests
     {
         SettingsStore store = new(directory);
         AppSettings defaults = store.Load(out string? warning);
-        check(warning is null && defaults.FramesPerSecond == 30 && defaults.RecordInput && !File.Exists(store.FilePath), "設定がない初回は既定値を返しファイルを作らない");
+        check(warning is null && defaults.FramesPerSecond == 30 && defaults.RecordInput && !defaults.RecordMicrophone &&
+            !File.Exists(store.FilePath), "設定がない初回はマイクOFFの既定値を返しファイルを作らない");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(store.FilePath, """{"framesPerSecond":60,"recordInput":false}""");
+        var legacy = store.Load(out warning);
+        check(warning is null && legacy.FramesPerSecond == 60 && !legacy.RecordInput && !legacy.RecordMicrophone,
+            "旧設定の値を引き継ぎ、マイクの項目がなければOFFにする");
         AppSettings expected = defaults with
         {
             OutputDirectory = Path.Combine(directory, "動画"), FfmpegPath = @"C:\検証\ffmpeg.exe", FramesPerSecond = 60,
             QualityCrf = 18, Container = "mkv", CountdownSeconds = 60, MaximumSeconds = 36_000,
-            RecordInput = false, IncludePlainKeys = true, ExclusiveWindow = false, CaptureWindows = false
+            RecordInput = false, RecordMicrophone = true, IncludePlainKeys = true, ExclusiveWindow = false, CaptureWindows = false
         };
         store.Save(expected);
         check(store.Load(out warning) == expected && warning is null, "全設定を日本語パスの JSON へ保存して復元");

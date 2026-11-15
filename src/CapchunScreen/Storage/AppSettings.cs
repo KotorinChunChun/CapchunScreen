@@ -10,6 +10,7 @@ public sealed record AppSettings
     public int CountdownSeconds { get; init; } = 3;
     public int MaximumSeconds { get; init; } = 0;
     public bool RecordInput { get; init; } = true;
+    public bool RecordMicrophone { get; init; }
     public bool IncludePlainKeys { get; init; } = false;
     public Dictionary<string, bool>? InputRecordOverrides { get; init; }
     public Dictionary<string, Dictionary<string, string>>? InputDescriptions { get; init; }

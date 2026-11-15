@@ -22,14 +22,7 @@ internal sealed class FfmpegEncoder : IAsyncDisposable
 
     public static FfmpegEncoder Start(RecordingOptions options, Size size, string output)
     {
-        ProcessStartInfo start = new(options.FfmpegPath)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardError = true
-        };
-        string[] arguments =
+        List<string> arguments =
         [
             "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
             "-f", "rawvideo", "-pixel_format", "bgra",
@@ -39,17 +32,44 @@ internal sealed class FfmpegEncoder : IAsyncDisposable
             "-crf", options.QualityCrf.ToString(CultureInfo.InvariantCulture),
             "-pix_fmt", "yuv420p"
         ];
+        if (options.Container == "mp4")
+            arguments.AddRange(["-movflags", "+faststart"]);
+        arguments.AddRange(["-f", options.Container == "mkv" ? "matroska" : "mp4", output]);
+        return StartProcess(options.FfmpegPath, arguments);
+    }
+
+    public static async Task MuxMicrophoneAsync(RecordingOptions options, string video, Stream pcm, string output)
+    {
+        bool mp4 = options.Container == "mp4";
+        List<string> arguments =
+        [
+            "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
+            "-i", video, "-f", "s16le", "-ar", PcmTimeline.SampleRate.ToString(CultureInfo.InvariantCulture),
+            "-ac", "1", "-i", "pipe:0", "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", mp4 ? "aac" : "pcm_s16le", "-avoid_negative_ts", "disabled"
+        ];
+        if (mp4)
+            arguments.AddRange(["-b:a", "96k", "-use_editlist", "1", "-movflags", "+faststart"]);
+        arguments.AddRange(["-f", mp4 ? "mp4" : "matroska", output]);
+        await using var muxer = StartProcess(options.FfmpegPath, arguments);
+        byte[] buffer = new byte[65536];
+        int bytes;
+        while ((bytes = await pcm.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)) != 0)
+            await muxer.WriteAsync(buffer.AsMemory(0, bytes), "マイク音声").ConfigureAwait(false);
+        await muxer.CompleteAsync("マイク音声").ConfigureAwait(false);
+    }
+
+    private static FfmpegEncoder StartProcess(string executable, List<string> arguments)
+    {
+        ProcessStartInfo start = new(executable)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardError = true
+        };
         foreach (string argument in arguments)
             start.ArgumentList.Add(argument);
-        if (options.Container == "mp4")
-        {
-            start.ArgumentList.Add("-movflags");
-            start.ArgumentList.Add("+faststart");
-        }
-        start.ArgumentList.Add("-f");
-        start.ArgumentList.Add(options.Container == "mkv" ? "matroska" : "mp4");
-        start.ArgumentList.Add(output);
-
         Process process = new() { StartInfo = start };
         try
         {
@@ -64,7 +84,7 @@ internal sealed class FfmpegEncoder : IAsyncDisposable
         }
     }
 
-    public async Task WriteAsync(byte[] bytes)
+    public async Task WriteAsync(ReadOnlyMemory<byte> bytes, string input = "映像")
     {
         if (_process.HasExited)
             throw Failure($"FFmpeg が録画中に終了しました（終了コード {_process.ExitCode}）。");
@@ -76,15 +96,15 @@ internal sealed class FfmpegEncoder : IAsyncDisposable
         }
         catch (OperationCanceledException ex)
         {
-            throw new TimeoutException(ErrorText("FFmpeg への映像送信が 15 秒以内に完了しませんでした。"), ex);
+            throw new TimeoutException(ErrorText($"FFmpeg への{input}送信が 15 秒以内に完了しませんでした。"), ex);
         }
         catch (IOException ex)
         {
-            throw Failure("FFmpeg への映像送信に失敗しました。", ex);
+            throw Failure($"FFmpeg への{input}送信に失敗しました。", ex);
         }
     }
 
-    public async Task CompleteAsync()
+    public async Task CompleteAsync(string input = "映像")
     {
         try
         {
@@ -92,7 +112,7 @@ internal sealed class FfmpegEncoder : IAsyncDisposable
         }
         catch (IOException ex)
         {
-            throw Failure("FFmpeg の映像入力を終了できませんでした。", ex);
+            throw Failure($"FFmpeg の{input}入力を終了できませんでした。", ex);
         }
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         try

@@ -23,6 +23,7 @@ internal sealed partial class MainForm : BrandedForm
     private readonly NumericUpDown countdown = Number("開始までの秒数", 60);
     private readonly NumericUpDown maximum = Number("最長録画秒数", 36000);
     private readonly CheckBox recordInput = new() { Text = "操作履歴をTSVへ保存", AutoSize = true };
+    private readonly CheckBox recordMicrophone = new() { Text = "マイク音声を録音", AutoSize = true };
     private readonly Button inputSettingsButton = Button("操作記録の設定…");
     private readonly ToolTip optionHelp = new() { AutoPopDelay = 15000, InitialDelay = 500, ReshowDelay = 150, ShowAlways = true };
     private readonly PictureBox picture = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(28, 32, 38), SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = "録画対象プレビュー" };
@@ -136,16 +137,18 @@ internal sealed partial class MainForm : BrandedForm
         var inputActions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         inputSettingsButton.AutoSize = false; inputSettingsButton.Size = new Size(160, 30); inputSettingsButton.Margin = new Padding(3, 0, 5, 0);
         recordInput.Margin = new Padding(3, 9, 12, 0);
-        inputActions.Controls.AddRange([recordInput, inputSettingsButton]);
+        recordMicrophone.Margin = new Padding(9, 9, 0, 0);
+        inputActions.Controls.AddRange([recordInput, inputSettingsButton, recordMicrophone]);
         recordLayout.Controls.Add(inputActions, 0, 4);
         recordLayout.Controls.Add(picture, 0, 5);
         recordLayout.Controls.Add(BuildExtraActions(), 0, 6);
         optionHelp.SetToolTip(exclusive, "Windows Graphics Captureで選択したウィンドウだけを取得します。ほかのウィンドウが重なっても映り込みません。最小化中や取得に対応しないアプリでは映像を取得できない場合があります。");
         optionHelp.SetToolTip(recordInput, "動画と同名のTSVに、映像内の時刻・フレーム番号・マウス座標・クリック・キー操作を保存します。動画には焼き込みません。記録対象は「操作記録の設定」で選べます。");
+        optionHelp.SetToolTip(recordMicrophone, "Windowsの既定のマイクの音声を動画に保存します。アプリやPCの再生音は録音しません。");
         optionHelp.SetToolTip(countdown, "録画開始まで待つ秒数です。0ならすぐに開始します。");
         optionHelp.SetToolTip(maximum, "この秒数で録画を自動停止して保存します。0は時間制限なしです。");
         optionHelp.SetToolTip(independent, "選択中の映像を別ウィンドウで表示します。20px単位で移動でき、ダブルクリックで現在のモニター全体へ表示・解除します。");
-        recordingOptions.AddRange([kind, filter, refreshButton, thumbnailButton, target, exclusive, fps, quality, container, countdown, maximum, recordInput, settingsButton, inputSettingsButton]);
+        recordingOptions.AddRange([kind, filter, refreshButton, thumbnailButton, target, exclusive, fps, quality, container, countdown, maximum, recordInput, recordMicrophone, settingsButton, inputSettingsButton]);
 
         var libraryLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
         libraryLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
@@ -193,6 +196,7 @@ internal sealed partial class MainForm : BrandedForm
         container.SelectedIndex = settings.Container.Equals("mkv", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         countdown.Value = settings.CountdownSeconds; maximum.Value = settings.MaximumSeconds;
         recordInput.Checked = settings.RecordInput; exclusive.Checked = settings.ExclusiveWindow;
+        recordMicrophone.Checked = settings.RecordMicrophone;
         exclusive.Enabled = settings.CaptureWindows;
     }
 
@@ -255,7 +259,7 @@ internal sealed partial class MainForm : BrandedForm
         CaptureWindows = kind.SelectedIndex == 0, ExclusiveWindow = exclusive.Checked,
         FramesPerSecond = int.Parse((string)fps.SelectedItem!), QualityCrf = new[] { 18, 21, 23, 28 }[quality.SelectedIndex],
         Container = container.SelectedIndex == 1 ? "mkv" : "mp4", CountdownSeconds = (int)countdown.Value,
-        MaximumSeconds = (int)maximum.Value, RecordInput = recordInput.Checked
+        MaximumSeconds = (int)maximum.Value, RecordInput = recordInput.Checked, RecordMicrophone = recordMicrophone.Checked
     };
 
     private void RefreshTargets()
@@ -399,12 +403,14 @@ internal sealed partial class MainForm : BrandedForm
             cancellation.Token.ThrowIfCancellationRequested();
             using var source = CaptureFactory.Create(selected, settings.ExclusiveWindow, desktopAccess);
             using var input = settings.RecordInput ? new InputMonitor(settings.IncludePlainKeys, settings.InputRecordOverrides, desktopAccess) : null;
-            recordButton.Text = "■ 録画停止"; status.Text = "録画中  /  Ctrl+Shift+F9で停止";
+            recordButton.Text = "■ 録画停止";
+            status.Text = settings.RecordMicrophone ? "録画中・マイク音声あり  /  Ctrl+Shift+F9で停止" : "録画中  /  Ctrl+Shift+F9で停止";
             recordingClock.Restart();
             var result = await new RecordingSession().RunAsync(source, input, selected.WindowHandle,
                 new RecordingOptions { OutputDirectory = settings.OutputDirectory, FfmpegPath = ffmpeg,
                     FramesPerSecond = settings.FramesPerSecond, QualityCrf = settings.QualityCrf, Container = settings.Container,
-                    MaximumDuration = TimeSpan.FromSeconds(settings.MaximumSeconds), RecordInput = settings.RecordInput },
+                    MaximumDuration = TimeSpan.FromSeconds(settings.MaximumSeconds), RecordInput = settings.RecordInput,
+                    RecordMicrophone = settings.RecordMicrophone },
                 cancellation.Token, PublishFrame);
             SetSavedRecording(result.VideoPath, result.DurationSeconds);
             if (result.InterruptionReason is not null)

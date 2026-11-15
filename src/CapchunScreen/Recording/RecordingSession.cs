@@ -17,16 +17,21 @@ public sealed class RecordingSession
         nint targetWindow,
         RecordingOptions options,
         CancellationToken stopToken,
-        Action<Bitmap>? preview = null)
+        Action<Bitmap>? preview = null) =>
+        RunAsync(source, input, targetWindow, options, stopToken, preview, WasapiMicrophone.Capture);
+
+    internal Task<RecordingResult> RunAsync(
+        IFrameSource source, IInputSource? input, nint targetWindow, RecordingOptions options,
+        CancellationToken stopToken, Action<Bitmap>? preview, CaptureMicrophone captureMicrophone)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(options);
-        return Task.Run(() => RunCoreAsync(source, input, targetWindow, options, stopToken, preview));
+        return Task.Run(() => RunCoreAsync(source, input, targetWindow, options, stopToken, preview, captureMicrophone));
     }
 
     private static async Task<RecordingResult> RunCoreAsync(
         IFrameSource source, IInputSource? input, nint targetWindow, RecordingOptions options,
-        CancellationToken stopToken, Action<Bitmap>? preview)
+        CancellationToken stopToken, Action<Bitmap>? preview, CaptureMicrophone captureMicrophone)
     {
         stopToken.ThrowIfCancellationRequested();
         Validate(options);
@@ -40,10 +45,14 @@ public sealed class RecordingSession
         string video = Path.Combine(directory, $"{name}.{options.Container}");
         string? tsv = options.RecordInput ? Path.Combine(directory, $"{name}.tsv") : null;
         string partialVideo = Path.Combine(directory, $".capchunscreen-{unique}.partial.{options.Container}");
+        string partialMux = Path.Combine(directory, $".capchunscreen-{unique}.audio.partial.{options.Container}");
         string partialTsv = Path.Combine(directory, $".capchunscreen-{unique}.partial.tsv");
         bool tsvPublished = false;
         try
         {
+            await using MicrophoneRecording? microphone = options.RecordMicrophone ? new(stopToken, captureMicrophone) : null;
+            if (microphone is not null)
+                await microphone.Ready.WaitAsync(stopToken).ConfigureAwait(false);
             using CapturedFrame first = source.Capture(stopToken);
             stopToken.ThrowIfCancellationRequested();
             Size size = OutputSize(first.Image.Size);
@@ -57,7 +66,7 @@ public sealed class RecordingSession
             long frames = 0;
             DesktopAccessException? interruption = null;
             double previewTime = double.NegativeInfinity;
-            Stopwatch clock = new();
+            Stream? pcm = null;
             await using (FfmpegEncoder encoder = FfmpegEncoder.Start(options, size, partialVideo))
             {
                 await using StreamWriter? writer = tsv is null ? null : new StreamWriter(
@@ -66,8 +75,12 @@ public sealed class RecordingSession
                 if (writer is not null)
                     await writer.WriteLineAsync("timestamp\tframe\tx\ty\tclick\tkeys").ConfigureAwait(false);
 
+                long startedTimestamp = 0;
+                double ElapsedSeconds() => Stopwatch.GetElapsedTime(startedTimestamp).TotalSeconds;
+
                 async Task WriteFrameAsync(InputSample sample)
                 {
+                    microphone?.CheckHealth();
                     await encoder.WriteAsync(pixels).ConfigureAwait(false);
                     if (writer is not null)
                     {
@@ -83,9 +96,10 @@ public sealed class RecordingSession
 
                 void PublishPreview()
                 {
-                    if (preview is null || clock.Elapsed.TotalSeconds - previewTime < 0.05)
+                    double elapsed = ElapsedSeconds();
+                    if (preview is null || elapsed - previewTime < 0.05)
                         return;
-                    previewTime = clock.Elapsed.TotalSeconds;
+                    previewTime = elapsed;
                     Bitmap copy = (Bitmap)canvas.Clone();
                     try
                     {
@@ -99,16 +113,16 @@ public sealed class RecordingSession
                 }
 
                 double limit = options.MaximumDuration > TimeSpan.Zero ? options.MaximumDuration.TotalSeconds : double.PositiveInfinity;
-                clock.Start();
-                long startedTimestamp = Stopwatch.GetTimestamp();
+                startedTimestamp = Stopwatch.GetTimestamp();
                 long stoppedTimestamp = long.MaxValue;
                 using CancellationTokenRegistration stopRegistration = stopToken.Register(() =>
                     Interlocked.CompareExchange(ref stoppedTimestamp, Stopwatch.GetTimestamp(), long.MaxValue));
+                microphone?.Begin(startedTimestamp);
                 await WriteFrameAsync(lastInput).ConfigureAwait(false);
                 PublishPreview();
-                while (!stopToken.IsCancellationRequested && clock.Elapsed.TotalSeconds < limit)
+                while (!stopToken.IsCancellationRequested && ElapsedSeconds() < limit)
                 {
-                    double delay = Math.Min(frames / (double)options.FramesPerSecond, limit) - clock.Elapsed.TotalSeconds;
+                    double delay = Math.Min(frames / (double)options.FramesPerSecond, limit) - ElapsedSeconds();
                     if (delay > 0)
                     {
                         try
@@ -120,7 +134,7 @@ public sealed class RecordingSession
                             break;
                         }
                     }
-                    if (stopToken.IsCancellationRequested || clock.Elapsed.TotalSeconds >= limit)
+                    if (stopToken.IsCancellationRequested || ElapsedSeconds() >= limit)
                         break;
 
                     CapturedFrame captured;
@@ -147,7 +161,7 @@ public sealed class RecordingSession
                     }
                     using (captured)
                     {
-                        double capturedTime = clock.Elapsed.TotalSeconds;
+                        double capturedTime = ElapsedSeconds();
                         if (stopToken.IsCancellationRequested || capturedTime >= limit)
                             break;
                         long dueFrames = (long)Math.Floor(capturedTime * options.FramesPerSecond) + 1;
@@ -165,13 +179,14 @@ public sealed class RecordingSession
                 }
 
                 // アクセスが失われた時間を静止画像で埋めず、実際に保存できたフレームまで確定する。
-                double stoppedAt = interruption is null ? Math.Min(clock.Elapsed.TotalSeconds, limit) : frames / (double)options.FramesPerSecond;
+                double stoppedAt = interruption is null ? Math.Min(ElapsedSeconds(), limit) : frames / (double)options.FramesPerSecond;
                 long cancellationTimestamp = Volatile.Read(ref stoppedTimestamp);
                 if (cancellationTimestamp != long.MaxValue)
                     stoppedAt = Math.Min(stoppedAt, Math.Max(0, Stopwatch.GetElapsedTime(startedTimestamp, cancellationTimestamp).TotalSeconds));
-                clock.Stop();
                 long finalFrames = Math.Max(1, (long)Math.Ceiling(stoppedAt * options.FramesPerSecond));
                 CheckBacklog(finalFrames - frames, options.FramesPerSecond);
+                if (microphone is not null)
+                    pcm = await microphone.CompleteAsync(Math.Max(frames, finalFrames), options.FramesPerSecond, stoppedAt).ConfigureAwait(false);
                 InputSample finalRepeated = lastInput with { Click = "None", Keys = "None" };
                 while (frames < finalFrames)
                     await WriteFrameAsync(finalRepeated).ConfigureAwait(false);
@@ -179,7 +194,13 @@ public sealed class RecordingSession
                     await writer.FlushAsync().ConfigureAwait(false);
                 await encoder.CompleteAsync().ConfigureAwait(false);
             }
-            if (!File.Exists(partialVideo) || new FileInfo(partialVideo).Length == 0)
+            string completed = partialVideo;
+            if (pcm is not null)
+            {
+                await FfmpegEncoder.MuxMicrophoneAsync(options, partialVideo, pcm, partialMux).ConfigureAwait(false);
+                completed = partialMux;
+            }
+            if (!File.Exists(completed) || new FileInfo(completed).Length == 0)
                 throw new IOException("FFmpeg が録画ファイルを作成しませんでした。");
 
             if (interruption is not null)
@@ -194,17 +215,21 @@ public sealed class RecordingSession
                 File.Move(partialTsv, tsv, overwrite: false);
                 tsvPublished = true;
             }
-            File.Move(partialVideo, video, overwrite: false);
+            File.Move(completed, video, overwrite: false);
             return new RecordingResult(video, tsv, frames, frames / (double)options.FramesPerSecond,
                 interruption?.Message, interruption?.DiagnosticPath, options.RecordInput ? (input as IInputHealth)?.Warning : null);
         }
         catch
         {
-            DeletePartial(partialVideo);
             DeletePartial(partialTsv);
             if (tsvPublished && tsv is not null)
                 DeletePartial(tsv);
             throw;
+        }
+        finally
+        {
+            DeletePartial(partialVideo);
+            if (options.RecordMicrophone) DeletePartial(partialMux);
         }
     }
 

@@ -9,6 +9,7 @@ public sealed record RecordingOptions
     public string Container { get; init; } = "mp4";
     public TimeSpan MaximumDuration { get; init; } = TimeSpan.Zero;
     public bool RecordInput { get; init; } = true;
+    public bool RecordMicrophone { get; init; }
 }
 
 public sealed record RecordingResult(string VideoPath, string? TsvPath, long Frames, double DurationSeconds,

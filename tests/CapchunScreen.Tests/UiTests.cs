@@ -46,6 +46,10 @@ public static class UiTests
                 CheckGeometry(form, label, check);
                 if (tab == 0)
                 {
+                    var microphone = Field<CheckBox>(form, "recordMicrophone");
+                    check(!microphone.Checked && controls.Contains(microphone) &&
+                        microphone.Right <= microphone.Parent!.ClientSize.Width,
+                        $"{label}で既定OFFのマイク音声チェックを表示する");
                     var thumbnail = Field<PictureBox>(form, "picture");
                     var extra = Field<CheckBox>(form, "independent");
                     check(extra.PointToScreen(Point.Empty).Y >= thumbnail.PointToScreen(new Point(0, thumbnail.Height)).Y,
