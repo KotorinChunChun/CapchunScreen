@@ -15,8 +15,6 @@
     <AssemblyTitle>CapchunScreen</AssemblyTitle>
     <AssemblyName>CapchunScreen</AssemblyName>
     <RootNamespace>CapchunScreen</RootNamespace>
-    <AssemblyVersion>0.1.2.0</AssemblyVersion>
-    <FileVersion>0.1.2.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>assets/CapchunScreen.ico</ApplicationIcon>
@@ -29,4 +27,16 @@
   <!-- UseWPFは暗黙のSystem.IOを外すため、WinFormsだけの時と同じ名前空間を明示する。 -->
   <ItemGroup><Using Include="System.IO" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="assets/CapchunScreen.ico" LogicalName="CapchunScreen.AppIcon.ico" /></ItemGroup>
+  <!-- 製品版からWindowsのマニフェスト版を生成し、訂正番号まで揃える。 -->
+  <Target Name="PrepareVersionedApplicationManifest" BeforeTargets="SetWin32ManifestProperties;CoreCompile" DependsOnTargets="GetAssemblyVersion">
+    <PropertyGroup>
+      <ApplicationManifest>$(IntermediateOutputPath)CapchunScreen.manifest</ApplicationManifest>
+      <Win32Manifest>$(ApplicationManifest)</Win32Manifest>
+    </PropertyGroup>
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/app.manifest" DestinationFiles="$(ApplicationManifest)" />
+    <XmlPoke XmlInputPath="$(ApplicationManifest)"
+             Query="/*[local-name()='assembly']/*[local-name()='assemblyIdentity']/@version"
+             Value="$(AssemblyVersion)" />
+    <ItemGroup><FileWrites Include="$(ApplicationManifest)" /></ItemGroup>
+  </Target>
 </Project>

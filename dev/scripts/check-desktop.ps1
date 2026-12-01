@@ -2,7 +2,7 @@ param([switch]$NoBuild, [string]$Version)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if (-not $Version) { $Version = 'v' + ([xml](Get-Content (Join-Path $projectRoot 'src/CapchunScreen/CapchunScreen.csproj') -Raw)).Project.PropertyGroup.Version }
-if ($Version -notmatch '^v\d+\.\d+\.\d+$') { throw '対象版はvX.Y.Zで指定してください。' }
+if ($Version -cnotmatch '\Av\d+\.\d+\.\d+(?:\.[1-9]\d*)?\z') { throw '対象版はvX.Y.ZまたはvX.Y.Z.N（Nは1以上）で指定してください。' }
 if (-not $NoBuild) { & (Join-Path $PSScriptRoot 'build.ps1') }
 $runDirectory = Join-Path $projectRoot ('dev/history/' + $Version + '/logs/desktop-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $runDirectory -Force | Out-Null

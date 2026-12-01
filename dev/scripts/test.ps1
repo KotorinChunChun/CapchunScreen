@@ -2,7 +2,7 @@ param([string]$FfmpegPath, [string]$FfprobePath, [string]$Version)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if (-not $Version) { $Version = 'v' + ([xml](Get-Content (Join-Path $projectRoot 'src/CapchunScreen/CapchunScreen.csproj') -Raw)).Project.PropertyGroup.Version }
-if ($Version -notmatch '^v\d+\.\d+\.\d+$') { throw '対象版はvX.Y.Zで指定してください。' }
+if ($Version -cnotmatch '\Av\d+\.\d+\.\d+(?:\.[1-9]\d*)?\z') { throw '対象版はvX.Y.ZまたはvX.Y.Z.N（Nは1以上）で指定してください。' }
 $runDir = Join-Path $projectRoot ('dev/history/' + $Version + '/logs/tests-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $runDir -Force | Out-Null
 dotnet build (Join-Path $projectRoot 'tests/CapchunScreen.Tests/CapchunScreen.Tests.csproj') -c Debug | Tee-Object -FilePath (Join-Path $runDir 'build.log')

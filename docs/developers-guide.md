@@ -10,6 +10,22 @@ pwsh -File dev/scripts/test.ps1 -FfmpegPath C:\path\ffmpeg.exe -FfprobePath C:\p
 
 通常テストは入力・設定・ファイル操作の合成データ、非表示画面の配置と再生状態を扱う。入力フックの開始・再設置・別スレッドからの終了だけは実際の低レベルフックを短時間設置して検査する。入力内容は判定に使わず、ファイルへ保存しない。FFmpeg引数を渡すと合成映像を実際にMP4/MKVへ保存し、デコードとフレーム数、時刻で内容の変わる映像のシーク、16デコーダーの同時取得と終了を検査する。実行結果は製品版情報に対応する`dev/history/vX.Y.Z/logs/tests-*/`に置く。`test.ps1 -Version v0.1.3`のように対象版を明示できる。Unity Captureの合成受信テストは[仮想カメラの開発時の確認](virtual-camera.md#開発時の確認)を参照する。
 
+## 訂正リリースの版と検証
+
+軽微な修正の訂正版は元の `vX.Y.Z` ブランチで進め、初回は `vX.Y.Z.1`、既存の4成分版では第4成分を1つ増やす。一度公開した番号は再利用しない。公開前の作り直しは予約した番号を使う。修正は今後の版のためにmainにも反映する。
+
+実公開時は `src/CapchunScreen/CapchunScreen.csproj` のVersionと `tool.json` のversionを揃える。アセンブリ版・ファイル版・Windowsの埋め込みマニフェストはVersionから生成する。タイトルと管理IPCは第4成分が正の場合に4成分を返す。既存の3成分版は従来どおり3成分で表示する。
+
+`dev/scripts/test-corrected-release.ps1` は現行版と試験用の訂正2版を別々の出力先にビルドする。タイトル、実EXEの版情報・埋め込みマニフェスト、テスト専用パイプのstatusと正常停止、同じ隔離設定・履歴の保持を確認する。生成するtool.jsonとpackages.jsonは試験用データで、インストーラーは作成しない。現行の製品版、タグ、Release、正式導入の更新はこの試験に含めない。
+
+```powershell
+pwsh -File dev/scripts/test-corrected-release.ps1 -RecordVersion v0.1.3
+```
+
+Inno形式のAppIdは `KotorinToys.CapchunScreen`、管理IDは `capchun-screen`、保存設定は従来の場所を使う。署名は配布時点の要件を確認する。現在の公開済み初回版は未署名の開発版。
+
+旧本文と通常版・開発版の区分を控え、旧Releaseを先に取り下げてタグを保持する。親の取り下げ台帳と公開索引へ反映し、同じ区分の訂正版を公開する。詳細はKotorinToysの[訂正公開手順](../../../docs/development/corrected-releases.md)と[リリースノートの共通テンプレート](../../../docs/development/release-notes-template.md)に従う。
+
 ## 録画の開始・停止と保存をCLIで確認
 
 上記の `test.ps1 -FfmpegPath … -FfprobePath …` を使う。両方に導入済み実行ファイルの絶対パスを指定し、開発中の対象版へ結果を残す場合は `-Version vX.Y.Z` を追加する。
