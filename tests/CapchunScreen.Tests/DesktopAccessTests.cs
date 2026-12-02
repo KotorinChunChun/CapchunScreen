@@ -69,7 +69,7 @@ internal static class DesktopAccessTests
     internal static async Task RunMediaAsync(string ffmpeg, string root, Action<bool, string> check)
     {
         var options = new RecordingOptions { OutputDirectory = Path.Combine(root, "中断保存"), FfmpegPath = ffmpeg, FramesPerSecond = 15,
-            MaximumDuration = TimeSpan.FromSeconds(1), RecordInput = true };
+            MaximumDuration = TimeSpan.Zero, RecordInput = true };
         using var source = new CountingSource { FailAt = 4 };
         var result = await new RecordingSession().RunAsync(source, new EmptyInput(), 0, options, CancellationToken.None);
         check(result.InterruptionReason is not null && Path.GetFileName(result.VideoPath).Contains("_中断.") && result.Frames >= 3,

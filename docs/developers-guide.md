@@ -24,7 +24,7 @@ pwsh -File dev/scripts/test-corrected-release.ps1 -RecordVersion v0.1.3
 
 Inno形式のAppIdは `KotorinToys.CapchunScreen`、管理IDは `capchun-screen`、保存設定は従来の場所を使う。署名は配布時点の要件を確認する。現在の公開済み初回版は未署名の開発版。
 
-旧本文と通常版・開発版の区分を控え、旧Releaseを先に取り下げてタグを保持する。親の取り下げ台帳と公開索引へ反映し、同じ区分の訂正版を公開する。詳細はKotorinToysの[訂正公開手順](../../../docs/development/corrected-releases.md)と[リリースノートの共通テンプレート](../../../docs/development/release-notes-template.md)に従う。
+旧本文と通常版・開発版の区分を控え、旧Releaseを先に取り下げてタグを保持する。親の取り下げ台帳と公開索引へ反映し、同じ区分の訂正版を公開する。詳細はKotorinToysの[訂正公開手順](https://github.com/KotorinChunChun/KotorinToys/blob/main/docs/development/corrected-releases.md)と[リリースノートの共通テンプレート](https://github.com/KotorinChunChun/KotorinToys/blob/main/docs/development/release-notes-template.md)に従う。
 
 ## 録画の開始・停止と保存をCLIで確認
 

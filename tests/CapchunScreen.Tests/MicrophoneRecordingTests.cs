@@ -36,7 +36,7 @@ internal static class MicrophoneRecordingTests
             using var stop = new CancellationTokenSource();
             int displayed = 0;
             bool manualStop = container == "mkv";
-            var result = await session.RunAsync(scene, scene, 0, options with { Container = container }, stop.Token,
+            var result = await session.RunAsync(scene, scene, 0, options with { Container = container, MaximumDuration = manualStop ? TimeSpan.FromSeconds(10) : options.MaximumDuration }, stop.Token,
                 image =>
                 {
                     image.Dispose();

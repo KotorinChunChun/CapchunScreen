@@ -12,7 +12,7 @@ $definitionHash = (Get-FileHash -LiteralPath $definitionPath).Hash
 $projectHash = (Get-FileHash -LiteralPath $projectPath).Hash
 $definition = Get-Content -LiteralPath $definitionPath -Raw | ConvertFrom-Json
 if ($definition.version -cne $current -or $definition.id -cne 'capchun-screen' -or
-    $definition.appId -cne 'KotorinToys.CapchunScreen' -or $definition.name -cne 'CapchunScreen') { throw '現行版の製品定義が一致しません。' }
+    $definition.appId -cne 'KotorinToys.CapchunScreen' -or $definition.name -cne 'CapchunWindow') { throw '現行版の製品定義が一致しません。' }
 $parsed = [version]$current
 $firstCorrection = [version]::new($parsed.Major, $parsed.Minor, $parsed.Build, [Math]::Max(0, $parsed.Revision) + 1)
 $secondCorrection = [version]::new($parsed.Major, $parsed.Minor, $parsed.Build, $firstCorrection.Revision + 1)
@@ -40,14 +40,14 @@ foreach ($version in @($current, $firstCorrection.ToString(4), $secondCorrection
     $packageDefinition = $definition.PSObject.Copy()
     $packageDefinition.version = $version
     $packageDefinition | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $fixture 'tool.json') -Encoding utf8
-    $exe = Join-Path $artifacts 'bin/CapchunScreen.Tests/debug/CapchunScreen.exe'
+    $exe = Join-Path $artifacts 'bin/CapchunScreen.Tests/debug/CapchunWindow.exe'
     Copy-Item -LiteralPath $exe -Destination $fixture
     $package = [ordered]@{
         id = $definition.id
         name = $definition.name
         version = $version
         appId = $definition.appId
-        file = "CapchunScreen-$version-setup.exe"
+        file = "CapchunWindow-$version-setup.exe"
         distributionStatus = 'unpublished'
         payloadSha256 = (Get-FileHash -LiteralPath $exe).Hash
     }
@@ -56,9 +56,9 @@ foreach ($version in @($current, $firstCorrection.ToString(4), $secondCorrection
     $savedPackage = Get-Content -LiteralPath (Join-Path $fixture 'packages.json') -Raw | ConvertFrom-Json
     if ($savedDefinition.version -cne $version -or $savedPackage.version -cne $version -or
         $savedPackage.appId -cne $definition.appId -or $savedDefinition.appId -cne $definition.appId -or
-        $savedPackage.file -cne "CapchunScreen-$version-setup.exe") { throw '隔離製品定義と配布台帳が一致しません。' }
+        $savedPackage.file -cne "CapchunWindow-$version-setup.exe") { throw '隔離製品定義と配布台帳が一致しません。' }
     if (Test-Path -LiteralPath $distributionScript) {
-        $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $fixture 'CapchunScreen.exe'))
+        $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $fixture 'CapchunWindow.exe'))
         if (!(Test-DistributionVersion $version) -or (Get-DistributionFileVersion $info) -cne $version) {
             throw '親の配布スクリプトによる実EXEの版照合が一致しません。'
         }

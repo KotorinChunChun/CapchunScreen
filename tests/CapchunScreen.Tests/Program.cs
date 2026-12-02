@@ -107,7 +107,7 @@ internal static class Program
         using var source = new SyntheticSource();
         using var broken = new FailingSource();
         var failure = false;
-        try { await new RecordingSession().RunAsync(broken, new SyntheticInput(), 0, options, CancellationToken.None); }
+        try { await new RecordingSession().RunAsync(broken, new SyntheticInput(), 0, options with { MaximumDuration = TimeSpan.Zero }, CancellationToken.None); }
         catch (InvalidOperationException) { failure = true; }
         Check(failure, "取得中のエラーを呼出側へ通知");
         Check(RecordingFiles.List(options.OutputDirectory).Count(file => Path.GetExtension(file.VideoPath) == ".mp4") == 1,

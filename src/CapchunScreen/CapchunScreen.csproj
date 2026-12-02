@@ -10,10 +10,10 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.1.2</Version>
-    <Product>CapchunScreen</Product>
+    <Version>0.1.3</Version>
+    <Product>CapchunWindow</Product>
     <AssemblyTitle>CapchunScreen</AssemblyTitle>
-    <AssemblyName>CapchunScreen</AssemblyName>
+    <AssemblyName>CapchunWindow</AssemblyName>
     <RootNamespace>CapchunScreen</RootNamespace>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>

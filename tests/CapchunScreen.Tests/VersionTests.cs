@@ -21,9 +21,9 @@ internal static class VersionTests
             WindowTitle.Create() == $"CapchunScreen - ver {expected}" &&
             WindowTitle.Create("設定") == $"設定 - CapchunScreen - ver {expected}",
             "ビルドした版をメインと子画面のタイトルに反映する");
-        var binary = Path.Combine(AppContext.BaseDirectory, "CapchunScreen.exe");
+        var binary = Path.Combine(AppContext.BaseDirectory, "CapchunWindow.exe");
         var info = FileVersionInfo.GetVersionInfo(binary);
-        check(info.ProductName == "CapchunScreen" && info.ProductVersion == expected &&
+        check(info.ProductName == "CapchunWindow" && info.ProductVersion == expected &&
             ProductVersion.Format(new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart)) == expected,
             "実EXEの製品版とファイル版が同じ訂正番号になる");
         CheckManifest(binary, expected, check);

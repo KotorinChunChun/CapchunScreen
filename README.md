@@ -30,7 +30,7 @@
 
 連続した操作を動画で残せる一方、長時間・高画質の記録ではデータ容量が大きくなります。記録する範囲・時間・画質と、必要な入力イベントを事前に選ぶ運用が重要です。
 
-SSCapture、OperationRecorder、CapchunScreenの役割の違いは、KotorinToysの[画面・操作記録ツールの使い分け](../../docs/recording-tools.md)にまとめています。
+SSCapture、OperationRecorder、CapchunScreenの役割の違いは、KotorinToysの[画面・操作記録ツールの使い分け](https://github.com/KotorinChunChun/KotorinToys/blob/main/docs/recording-tools.md)にまとめています。
 
 ![CapchunScreenの目的と活用の流れ](docs/images/capchunscreen-purpose-20261024.png)
 
@@ -38,7 +38,7 @@ SSCapture、OperationRecorder、CapchunScreenの役割の違いは、KotorinToys
 
 ## 起動
 
-CapchunScreen名のインストーラーは未公開です。[公開済みの旧版と導入時の注意事項](docs/install.md)を参照してください。
+配布ファイルと実行ファイルは、旧版から更新できるようCapchunWindowという名前を使います。画面上のアプリ名はCapchunScreenです。[導入・更新の手順](docs/install.md)を参照してください。
 
 Windows 11 x64とH.264（libx264）対応FFmpegが必要です。
 
@@ -90,7 +90,7 @@ FPS・画質・形式を選び、「録画開始」を押します。「録画�
 - 最大16本の動画の各現在位置からの同時再生、全体・個別の一時停止とシーク、YouTubeに近いキー操作。
 - Unity Captureの公式配布先と登録・解除手順を表示する導入ガイド。
 
-音声録音、動画編集、入力演出の再生時重畳は含みません。同時再生は音声なしです。仮想カメラは発表時の操作風景を共有する補助機能で、利用には別途Unity Captureドライバーが必要です。KotorinToys 0.1.2以降の本体からの導入・更新・削除と起動管理に対応します。FFmpegやドライバーは同梱しません。パスワード入力欄を検出した間と判定できない間のキー操作はTSVに記録しません。ただし判定できない入力欄もあり、画面の映像は保護しないため、機密入力を含む録画・操作記録には使用しないでください。
+「マイク音声を録音」を有効にするとWindowsの既定のマイクを動画に保存します。初期状態はOFFです。動画編集と入力演出の再生時重畳はChulipVideo等で行います。同時再生は音声なしです。仮想カメラは発表時の操作風景を共有する補助機能で、利用には別途Unity Captureドライバーが必要です。KotorinToys 0.1.2以降の本体からの導入・更新・削除と起動管理に対応します。FFmpegやドライバーは同梱しません。パスワード入力欄を検出した間と判定できない間のキー操作はTSVに記録しません。ただし判定できない入力欄もあり、画面の映像は保護しないため、機密入力を含む録画・操作記録には使用しないでください。
 
 内蔵動画再生はfile/pipeだけを許可し、ファイル内プレイリストからのHTTP等の接続を拒否します。信頼できる最新のFFmpegを指定してください。これは未知のメディア脆弱性やOSサンドボックスを保証するものではありません。
 

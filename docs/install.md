@@ -1,8 +1,8 @@
 # インストールと削除
 
-CapchunScreen名のインストーラーは未公開です。[旧名で公開済みのv0.1.2](https://github.com/KotorinChunChun/CapchunScreen/releases/tag/v0.1.2)の配布ファイル名は `CapchunWindow-0.1.2-setup.exe` です。Windows 11 x64向けの未署名開発版で、.NET Desktop Runtimeを同梱しています。改名後の本体カタログから、この旧インストーラーを新しい名前の配布物として取得・実行することはありません。
+配布名はCapchunWindow、画面上の名前はCapchunScreenです。Windows 11 x64向けのベータ版で、.NET Desktop Runtimeを同梱します。v0.1.3の配布名は`CapchunWindow-0.1.3-setup.exe`です。[公開Releases](https://github.com/KotorinChunChun/CapchunScreen/releases)から、案内された版を選んでください。
 
-利用者単位へ導入し、スタートメニューに登録します。更新時は製品識別と正常停止を確認し、録画・処理中に終了を拒否した場合は中止します。設定・録画・TSVはインストール／削除時も保持します。削除はWindowsの「インストールされているアプリ」またはKotorinToysから行います。設定・保存先は[使い方](users-guide.md)を参照してください。
+v0.1.2を導入済みの場合は同じセットアップで更新します。既定の導入先は`%LOCALAPPDATA%\Programs\CapchunWindow`、AppIdは`KotorinToys.CapchunScreen`です。更新先を別のフォルダーへ変更せず、録画・保存を終えてから開始してください。利用者単位へ導入し、スタートメニューに登録します。更新時は製品識別と正常停止を確認し、録画・処理中に終了を拒否した場合は中止します。設定・録画・TSVはインストール／削除時も保持します。削除はWindowsの「インストールされているアプリ」またはKotorinToysから行います。設定・保存先は[使い方](users-guide.md)を参照してください。
 
 FFmpegとUnity Captureドライバーは同梱・自動導入しません。録画・再生には別途FFmpegを用意して設定画面で指定します。仮想カメラだけ別途Unity Captureの導入が必要です。SSCapture専用のFFmpeg導入操作は本製品の設定を変更しません。
 
