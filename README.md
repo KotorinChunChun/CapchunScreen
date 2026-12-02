@@ -99,3 +99,13 @@ FPS・画質・形式を選び、「録画開始」を押します。「録画�
 ## KotorinToys管理連携（2026-10-15追加）
 
 本体の一覧からの起動・既存画面表示・状態確認・正常停止、導入・更新・削除に対応しています。[管理連携と検証用起動](docs/kotorintoys-integration.md)を参照してください。
+
+## 使用言語とライブラリ
+
+- 使用言語はC#です。
+- .NET 10、Windows Forms、WPF。画面の取得にはWindows Graphics Captureを使います。録画と再生には外部プログラムのFFmpegを使います。
+- 依存定義と資料 [プロジェクトの依存定義](src/CapchunScreen/CapchunScreen.csproj)
+
+## ライセンス
+
+本アプリの独自コードと文書には[MITライセンス](LICENSE)が適用されます。第三者のコンポーネントや素材には、それぞれのライセンスが適用されます。
