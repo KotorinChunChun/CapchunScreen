@@ -1,45 +1,32 @@
-# CapchunWindow v0.1.3 (beta) 公開本文案
+# CapchunWindow v0.1.3 (beta)
 
-準備用の下書き。以下は本体v0.1.26と互換性のある未署名候補を選ぶ場合の案。実setupによる旧版からの上書きと公開経由の更新は未確認。署名検証用コピーは公開対象に含めていない。公開前に[実装報告](v0.1.3-imp.md)の残件を確認する。
-
----
-
-操作記録でパスワード入力欄のキーを除外し、操作記録の設定一覧が支援ツールの探索で応答しなくなる問題を修正しました。必要なときだけマイク音声も録画できます。
-
-[アプリの概要・使い方（README）](https://github.com/KotorinChunChun/CapchunScreen#readme)
+録画対象が一覧から消えたときに別のウィンドウを誤って録画するのを防ぎ、保存直後に動画を確認できるようになりました。画面上の名称はCapchunScreenです。旧版と同じCapchunWindowの名前で配布します。[README](https://github.com/KotorinChunChun/CapchunScreen/blob/v0.1.3/README.md)
 
 ## ダウンロード
 
-Windows 11 x64向けのベータ版です。.NET 10.0.15を同梱します。録画・動画再生には別途、libx264対応のFFmpegが必要です。
-
-- `CapchunWindow-0.1.3-setup.exe` — 新規導入・更新用のインストーラー
-- `CapchunWindow-SHA256SUMS.txt` — ダウンロードしたファイルのSHA-256照合用
-- `CapchunWindow-packages.json` — KotorinToysの配布照合用。通常の利用では開く必要はありません。
-
-この互換候補のインストーラーは未署名です。GitHubのSource codeは開発者向けで、実行用パッケージではありません。
-
-[Microsoft Edgeでのダウンロード手順（未署名のインストーラーを含む）](https://github.com/KotorinChunChun/KotorinToys/blob/main/docs/github-release-download-edge.md)
+- `CapchunWindow-0.1.3-setup.exe` はWindows 11 x64用のインストーラーです。.NET 10ランタイムを同梱しています。録画と動画再生には別途、libx264対応のFFmpegが必要です。
+- `CapchunWindow-SHA256SUMS.txt` でインストーラーのSHA-256を照合できます。
+- `CapchunWindow-packages.json` はKotorinToysの管理用台帳です。
 
 ## インストール・更新
 
-- 新規導入はsetupを実行します。
-- v0.1.2から更新するときは録画や配信を停止してアプリを終了し、従来の導入先へ上書きします。設定・録画・TSVの保存先を変更する必要はありません。
-- 配布名・EXE名・導入フォルダー名は、旧版とKotorinToysの識別互換性のためCapchunWindowを維持します。画面のアプリ名はCapchunScreenです。AppIdも引き継ぎます。
-- KotorinToys v0.1.26の製品検出と管理IPC、隔離した更新調停を確認しています。公開配布物のオンライン更新確認は公開後の確認事項です。
+インストーラーを実行します。0.1.2をお使いの場合は録画を保存して終了し、同じ場所に上書きしてください。製品ID、EXE名、設定と録画の保存先を引き継ぎます。KotorinToysでは開発版の更新対象に表示されたときに更新できます。
 
-## 確認範囲・制限
+[Microsoft Edgeでのダウンロード手順](https://github.com/KotorinChunChun/KotorinToys/blob/main/docs/github-release-download-edge.md)
 
-- 回帰377件、版の専用試験9件、専用窓のWGC録画とMP4・TSVの同期、実画面での開始・手動停止・保存・一覧・再生を確認しました。
-- 架空のパスワード入力を使い、TSVと入力テストにキー名が残らないことを確認しました。入力欄が適切に識別されないアプリでは、録画前に入力の記録範囲を確認してください。画面に表示された文字や映像全体を自動匿名化する機能ではありません。
-- 公式旧版EXEから候補EXEへの隔離更新試験を行いました。実setupによる正式導入の上書きと自動起動予約の保持は、現時点では未確認です。
-- マイクは初期状態でOFFです。合成音の同期と異常系は自動試験済みですが、実マイクの権限・切断は未確認です。
+## 署名と確認範囲
+
+開発版（Pre-release）です。インストーラーは未署名です。公式配布元とSHA-256を確認してください。
+
+マイク録音は初期状態でOFFです。合成音声で同期と異常時の処理を検証しました。実マイクの権限や切断時の挙動は未確認です。パスワード欄のキー記録を抑制しますが、画面の映像は保護されません。機密情報が映らない状態で録画してください。
 
 ## 主な変更
 
-- パスワード欄と入力保護の判定ができない場合に、キー名を記録・表示しないようにしました。
-- 約1900件の操作記録設定で、画面に表示中の行を支援ツールへ公開するようにしました。
-- 対象の選択・プレビュー、サムネイル選択、録画と同名TSVの保存、動画再生を維持しています。
-- マイク音声付きMP4／MKV録画を追加しました。映像・音声・TSVは同じ開始時刻を使います。
-- 同梱ランタイムを.NET 10.0.15へ揃え、MIT LICENSEを同梱しました。
+- 選んだ対象が消えた場合は、選び直すまで録画開始を無効にします。
+- 保存先ボタンの左に「▶ 再生」を追加しました。保存した動画をその場で再生できます。
+- Ctrl+Shift+F9が使えない場合は画面の停止ボタンを案内します。
+- パスワード欄と保護の判定ができない欄ではキー名を記録・表示しないようにしました。
+- 操作記録の設定一覧で、支援ツールからの照会による応答停止を改善しました。
+- MP4／MKVに既定のマイク音声を付けられるようになりました。
 
-[使い方](https://github.com/KotorinChunChun/CapchunScreen/blob/main/docs/users-guide.md) · [不具合を報告](https://github.com/KotorinChunChun/CapchunScreen/issues)
+[使い方](https://github.com/KotorinChunChun/CapchunScreen/blob/v0.1.3/docs/users-guide.md) · [不具合の報告](https://github.com/KotorinChunChun/CapchunScreen/issues)

@@ -29,6 +29,7 @@ internal sealed partial class MainForm : BrandedForm
     private readonly PictureBox picture = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(28, 32, 38), SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = "録画対象プレビュー" };
     private readonly Label status = new() { Text = "対象を選ぶとプレビューを表示します。", Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, AccessibleName = "録画状態" };
     private readonly Button savedFolderButton = Button("保存先を開く");
+    private readonly Button savedPlayButton = Button("▶ 再生");
     private string? lastSavedVideo;
     private readonly Label elapsed = new() { Text = "00:00:00", AutoSize = true, Margin = new Padding(12, 8, 12, 0) };
     private readonly Button recordButton = Button("● 録画開始");
@@ -56,6 +57,7 @@ internal sealed partial class MainForm : BrandedForm
     private bool closing;
     private bool previewReady;
     private bool refreshingTargets;
+    private bool needsTargetSelection;
     private int previewRevision;
 
     private readonly bool passive;
@@ -175,15 +177,21 @@ internal sealed partial class MainForm : BrandedForm
         previewButton.Width = 150;
         actions.Controls.AddRange([recordButton, previewButton, settingsButton, elapsed]);
         root.Controls.Add(actions, 0, 1);
-        var statusRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        var statusRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
         statusRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        savedPlayButton.Visible = false;
+        savedPlayButton.Enabled = false;
+        savedPlayButton.AccessibleName = "最後に保存した動画を再生";
+        savedPlayButton.Dock = DockStyle.Fill;
         savedFolderButton.Dock = DockStyle.Fill;
         savedFolderButton.AutoSize = false;
         savedFolderButton.Enabled = false;
         statusRow.Controls.Add(status, 0, 0);
-        statusRow.Controls.Add(savedFolderButton, 1, 0);
+        statusRow.Controls.Add(savedPlayButton, 1, 0);
+        statusRow.Controls.Add(savedFolderButton, 2, 0);
         root.Controls.Add(statusRow, 0, 2);
     }
 
@@ -202,10 +210,22 @@ internal sealed partial class MainForm : BrandedForm
 
     private void WireEvents()
     {
-        kind.SelectedIndexChanged += async (_, _) => { exclusive.Enabled = kind.SelectedIndex == 0; RefreshTargets(); await RestartPreviewAsync(); };
-        filter.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
+        kind.SelectedIndexChanged += async (_, _) =>
+        {
+            exclusive.Enabled = kind.SelectedIndex == 0;
+            needsTargetSelection = false;
+            RefreshTargets();
+            await RestartPreviewAsync();
+        };
+        filter.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); UpdateRecordButton(); };
         filterTimer.Tick += async (_, _) => { RefreshTargets(); await RestartPreviewAsync(); };
-        target.SelectedIndexChanged += async (_, _) => { if (!refreshingTargets) await RestartPreviewAsync(); };
+        target.SelectedIndexChanged += async (_, _) =>
+        {
+            if (refreshingTargets) return;
+            needsTargetSelection = target.SelectedItem is null;
+            UpdateRecordButton();
+            await RestartPreviewAsync();
+        };
         exclusive.CheckedChanged += async (_, _) => await RestartPreviewAsync();
         refreshButton.Click += async (_, _) => { RefreshTargets(); await RestartPreviewAsync(); };
         thumbnailButton.Click += async (_, _) => await OpenThumbnailPickerAsync();
@@ -235,6 +255,7 @@ internal sealed partial class MainForm : BrandedForm
             finally { await RestartPreviewAsync(); }
         };
         savedFolderButton.Click += (_, _) => Guard(OpenSavedFolder);
+        savedPlayButton.Click += (_, _) => Guard(() => CreateSavedPlayback()?.Show(this));
         inputSettingsButton.Click += async (_, _) =>
         {
             previewRevision++;
@@ -264,19 +285,42 @@ internal sealed partial class MainForm : BrandedForm
 
     private void RefreshTargets()
     {
+        var selectedKind = kind.SelectedIndex == 0 ? CaptureKind.Window : CaptureKind.Monitor;
+        var previous = target.SelectedItem as CaptureTarget;
+        LoadTargets(selectedKind, previous?.Kind == selectedKind ? previous.Id : null);
+    }
+
+    private void LoadTargets(CaptureKind selectedKind, string? selectedId)
+    {
+        try
+        {
+            ApplyTargets(CaptureCatalog.GetTargets(selectedKind, filter.Text, includeMinimized: true), selectedId);
+        }
+        catch (Exception error)
+        {
+            ApplyTargets([], selectedId);
+            ShowError(error);
+        }
+    }
+
+    private void ApplyTargets(IReadOnlyList<CaptureTarget> candidates, string? selectedId)
+    {
         // 現在の検索文字で取得するため、待機中の遅延更新は不要になる。
         filterTimer.Stop();
         refreshingTargets = true;
         try
         {
-            string? previous = (target.SelectedItem as CaptureTarget)?.Id;
             target.Items.Clear();
-            target.Items.AddRange(CaptureCatalog.GetTargets(kind.SelectedIndex == 0 ? CaptureKind.Window : CaptureKind.Monitor, filter.Text, includeMinimized: true).Cast<object>().ToArray());
-            target.SelectedItem = target.Items.Cast<CaptureTarget>().FirstOrDefault(t => t.Id == previous);
-            if (target.SelectedIndex < 0 && target.Items.Count > 0) target.SelectedIndex = 0;
+            target.Items.AddRange(candidates.Cast<object>().ToArray());
+            // 消失後は検索を解除しても別の対象で録画を開始させない。
+            if (selectedId is not null)
+            {
+                target.SelectedItem = candidates.FirstOrDefault(t => t.Id == selectedId);
+                needsTargetSelection = target.SelectedIndex < 0;
+            }
+            else if (!needsTargetSelection && candidates.Count > 0) target.SelectedIndex = 0;
         }
-        catch (Exception error) { ShowError(error); }
-        finally { refreshingTargets = false; }
+        finally { refreshingTargets = false; UpdateRecordButton(); }
     }
 
     private async Task RestartPreviewAsync()
@@ -303,8 +347,7 @@ internal sealed partial class MainForm : BrandedForm
             if (WithPreviewHidden(() => picker.ShowDialog(this)) == DialogResult.OK && picker.SelectedEntry is { } selected)
             {
                 filter.Text = picker.FilterText;
-                RefreshTargets();
-                target.SelectedItem = target.Items.Cast<CaptureTarget>().FirstOrDefault(item => item.Id == selected.Id);
+                LoadTargets(selectedKind, selected.Id);
                 if (target.SelectedItem is null) status.Text = "選んだ対象は終了しました。選び直してください。";
             }
         }
@@ -383,7 +426,7 @@ internal sealed partial class MainForm : BrandedForm
         {
             recordingCancellation.Cancel(); recordButton.Enabled = false; status.Text = "停止・保存完了を待っています…"; return;
         }
-        if (busy || target.SelectedItem is not CaptureTarget selected) return;
+        if (busy || filterTimer.Enabled || target.SelectedItem is not CaptureTarget selected) return;
         settings = ReadValues();
         string? ffmpeg = FfmpegLocator.Find(settings.FfmpegPath);
         if (ffmpeg is null) { status.Text = "FFmpegが見つかりません。「設定」からffmpeg.exeを指定してください。"; return; }
@@ -404,7 +447,7 @@ internal sealed partial class MainForm : BrandedForm
             using var source = CaptureFactory.Create(selected, settings.ExclusiveWindow, desktopAccess);
             using var input = settings.RecordInput ? new InputMonitor(settings.IncludePlainKeys, settings.InputRecordOverrides, desktopAccess) : null;
             recordButton.Text = "■ 録画停止";
-            status.Text = settings.RecordMicrophone ? "録画中・マイク音声あり  /  Ctrl+Shift+F9で停止" : "録画中  /  Ctrl+Shift+F9で停止";
+            ShowRecordingStatus();
             recordingClock.Restart();
             var result = await new RecordingSession().RunAsync(source, input, selected.WindowHandle,
                 new RecordingOptions { OutputDirectory = settings.OutputDirectory, FfmpegPath = ffmpeg,
@@ -440,8 +483,14 @@ internal sealed partial class MainForm : BrandedForm
         busy = value;
         foreach (var control in recordingOptions) control.Enabled = !value;
         exclusive.Enabled = !value && kind.SelectedIndex == 0;
-        previewButton.Enabled = !value; recordButton.Enabled = true;
+        previewButton.Enabled = !value;
+        savedPlayButton.Enabled = !value && lastSavedVideo is not null;
+        UpdateRecordButton();
     }
+
+    private void UpdateRecordButton() =>
+        recordButton.Enabled = busy ? recordingCancellation is { IsCancellationRequested: false }
+            : !filterTimer.Enabled && target.SelectedItem is CaptureTarget;
 
     private void RefreshFiles() => RefreshFiles(null);
     private void RefreshFiles(string? selectedPath)
@@ -467,12 +516,29 @@ internal sealed partial class MainForm : BrandedForm
         if (!File.Exists(path)) throw new FileNotFoundException("選択したファイルが見つかりません。", path);
         if (!tsv)
         {
-            string? ffmpeg = FfmpegLocator.Find(settings.FfmpegPath);
-            if (ffmpeg is null) { status.Text = "動画再生には「設定」でFFmpegを指定してください。"; return; }
-            new MultiPlaybackForm(ffmpeg, [path]).Show(this);
+            CreatePlayback(path, autoPlay: false)?.Show(this);
             return;
         }
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    private MultiPlaybackForm? CreatePlayback(string path, bool autoPlay)
+    {
+        string? ffmpeg = FfmpegLocator.Find(settings.FfmpegPath);
+        if (ffmpeg is null) { status.Text = "動画再生には「設定」でFFmpegを指定してください。"; return null; }
+        return new MultiPlaybackForm(ffmpeg, [path]) { AutoPlay = autoPlay };
+    }
+
+    internal MultiPlaybackForm? CreateSavedPlayback()
+    {
+        if (busy || lastSavedVideo is null) return null;
+        if (!File.Exists(lastSavedVideo))
+        {
+            UpdateSavedVideo(null);
+            status.Text = "最後に保存した動画が見つかりません。";
+            return null;
+        }
+        return CreatePlayback(lastSavedVideo, autoPlay: true);
     }
     private void RenameSelected()
     {
@@ -480,6 +546,7 @@ internal sealed partial class MainForm : BrandedForm
         using var dialog = new RenameForm(Path.GetFileNameWithoutExtension(file.VideoPath));
         if (WithPreviewHidden(() => dialog.ShowDialog(this)) != DialogResult.OK) return;
         var path = RecordingFiles.Rename(file.VideoPath, dialog.NewBaseName);
+        if (IsLastSavedVideo(file.VideoPath)) UpdateSavedVideo(path);
         RefreshFiles(path); status.Text = "動画と対応する操作履歴の名前を変更しました。";
     }
     private void RecycleSelected()
@@ -487,7 +554,11 @@ internal sealed partial class MainForm : BrandedForm
         var file = SelectedFile(); if (file is null) return;
         if (WithPreviewHidden(() => MessageBox.Show(this, $"{file.Name}\n動画と対応する操作履歴を、ごみ箱へ移動しますか？", WindowTitle.Create("削除確認"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question)) != DialogResult.OK) return;
         try { RecordingFiles.Recycle(file.VideoPath); status.Text = "ごみ箱へ移動しました。"; }
-        finally { RefreshFiles(); }
+        finally
+        {
+            if (IsLastSavedVideo(file.VideoPath) && !File.Exists(file.VideoPath)) UpdateSavedVideo(null);
+            RefreshFiles();
+        }
     }
     private void OpenFolder()
     {
@@ -497,13 +568,25 @@ internal sealed partial class MainForm : BrandedForm
 
     private void SetSavedRecording(string videoPath, double duration)
     {
-        lastSavedVideo = Path.GetFullPath(videoPath);
+        UpdateSavedVideo(videoPath);
+        SavedRecordingDirectory = Path.GetDirectoryName(lastSavedVideo);
         savedFolderButton.Enabled = true;
         status.Text = $"保存完了: {Path.GetFileName(videoPath)}（{duration:F1}秒）";
         optionHelp.SetToolTip(status, null);
     }
 
-    internal string? SavedRecordingDirectory => lastSavedVideo is null ? null : Path.GetDirectoryName(lastSavedVideo);
+    internal string? SavedRecordingDirectory { get; private set; }
+
+    private bool IsLastSavedVideo(string path) =>
+        string.Equals(lastSavedVideo, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+
+    private void UpdateSavedVideo(string? path)
+    {
+        lastSavedVideo = path is null ? null : Path.GetFullPath(path);
+        savedPlayButton.Visible = lastSavedVideo is not null;
+        savedPlayButton.Enabled = !busy && lastSavedVideo is not null;
+        optionHelp.SetToolTip(savedPlayButton, Path.GetFileName(lastSavedVideo));
+    }
 
     private void OpenSavedFolder()
     {
@@ -536,8 +619,30 @@ internal sealed partial class MainForm : BrandedForm
     {
         base.OnHandleCreated(e);
         if (passive) return; // 連携テストではグローバルホットキーを取得しない。
-        hotkeyRegistered = RegisterHotKey(Handle, 1, 0x4000 | 0x2 | 0x4, (uint)Keys.F9);
-        if (!hotkeyRegistered) status.Text = "Ctrl+Shift+F9は他のアプリで使用中です。画面の録画ボタンを使用してください。";
+        bool registered = RegisterHotKey(Handle, 1, 0x4000 | 0x2 | 0x4, (uint)Keys.F9);
+        SetHotkeyState(registered, registered ? 0 : Marshal.GetLastWin32Error());
+    }
+
+    private void SetHotkeyState(bool registered, int error)
+    {
+        hotkeyRegistered = registered;
+        const int alreadyRegistered = 1409;
+        string? reason = registered ? null : error == alreadyRegistered
+            ? "Ctrl+Shift+F9は他のアプリで使用中です。"
+            : "Ctrl+Shift+F9を登録できませんでした。";
+        optionHelp.SetToolTip(recordButton, reason);
+        recordButton.AccessibleDescription = reason;
+        if (recordingClock.IsRunning && recordingCancellation is { IsCancellationRequested: false })
+            ShowRecordingStatus();
+        else if (!registered && !busy)
+            status.Text = reason + "画面の録画ボタンを使用してください。";
+    }
+
+    private void ShowRecordingStatus()
+    {
+        string recording = settings.RecordMicrophone ? "録画中・マイク音声あり" : "録画中";
+        string stop = hotkeyRegistered ? "Ctrl+Shift+F9で停止" : "画面の「録画停止」ボタンで停止";
+        status.Text = $"{recording}  /  {stop}";
     }
     protected override void OnHandleDestroyed(EventArgs e)
     {

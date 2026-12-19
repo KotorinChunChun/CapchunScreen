@@ -48,6 +48,29 @@ internal static class PreviewSelectionTests
         check(filterTimer.Enabled && probe.Started.Count == startedBeforeTyping, "検索欄の入力中は対象の再取得とプレビューの作り直しを待つ");
         typeof(MainForm).GetMethod("RefreshTargets", Private)!.Invoke(form, null);
         check(!filterTimer.Enabled, "対象を取得し直したら待機中の検索更新を取り消す");
+        Set(form, "previewReady", false);
+        Set(form, "needsTargetSelection", false);
+        var record = Field<Button>(form, "recordButton");
+        var first = new CaptureTarget("window:1:2:3", "同名", CaptureKind.Window, 1, Rectangle.Empty);
+        var other = first with { Id = "window:1:4:5" };
+        void Update(CaptureTarget[] choices, string? selectedId) =>
+            typeof(MainForm).GetMethod("ApplyTargets", Private)!.Invoke(form, [choices, selectedId]);
+        Update([first, other], null);
+        check(targets.SelectedItem as CaptureTarget == first && record.Enabled, "初回は先頭を選択して録画可能");
+        filter.Text = "同名";
+        check(!record.Enabled, "検索更新を待つ間は古い対象で録画できない");
+        Update([other, first], first.Id);
+        check(targets.SelectedItem as CaptureTarget == first && record.Enabled, "候補の順序が変わっても同一IDの選択を保持");
+        Update([other], first.Id);
+        check(targets.SelectedIndex < 0 && !record.Enabled, "同名・同じハンドルでも別プロセスに自動で切り替えない");
+        Update([], null);
+        Update([other, first], null);
+        check(targets.SelectedIndex < 0 && !record.Enabled, "対象消失後は再更新・検索解除でも未選択を維持");
+        targets.SelectedIndex = 0;
+        check(record.Enabled && targets.SelectedItem as CaptureTarget == other, "手動で選び直すと録画可能に戻る");
+        Update([first], other.Id);
+        Update([first], first.Id);
+        check(record.Enabled && targets.SelectedItem as CaptureTarget == first, "サムネイルで指定した新しいIDを選択できる");
         check(!form.Visible, "自動取得の回帰テストは合成映像だけを使い本体を表示しない");
     }
 
