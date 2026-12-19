@@ -8,6 +8,8 @@ public sealed class MultiPlaybackForm : BrandedForm
 {
     private readonly List<PlayerTile> _tiles = [];
     private bool _allPlaying;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal bool AutoPlay { get; init; }
     private readonly CancellationTokenSource _lifetime = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 33 };
     private readonly TrackBar _seek = new() { Dock = DockStyle.Fill, Minimum = 0, Maximum = 10_000, TickStyle = TickStyle.None, AutoSize = false, Name = "GlobalSeek" };
@@ -133,6 +135,7 @@ public sealed class MultiPlaybackForm : BrandedForm
             _status.Text = failures == 0
                 ? "各動画の現在位置から再生します。全体シークは同じ秒位置へ移動。キー操作は上部または動画枠を選択。"
                 : $"{failures} 本を読み込めませんでした。読み込めた動画は再生できます。";
+            if (AutoPlay && anyReady) PlayAll();
             UpdateControls();
             _timer.Start();
         }

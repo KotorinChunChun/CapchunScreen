@@ -29,6 +29,7 @@ internal sealed partial class MainForm : BrandedForm
     private readonly PictureBox picture = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(28, 32, 38), SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = "録画対象プレビュー" };
     private readonly Label status = new() { Text = "対象を選ぶとプレビューを表示します。", Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, AccessibleName = "録画状態" };
     private readonly Button savedFolderButton = Button("保存先を開く");
+    private readonly Button savedPlayButton = Button("▶ 再生");
     private string? lastSavedVideo;
     private readonly Label elapsed = new() { Text = "00:00:00", AutoSize = true, Margin = new Padding(12, 8, 12, 0) };
     private readonly Button recordButton = Button("● 録画開始");
@@ -176,15 +177,21 @@ internal sealed partial class MainForm : BrandedForm
         previewButton.Width = 150;
         actions.Controls.AddRange([recordButton, previewButton, settingsButton, elapsed]);
         root.Controls.Add(actions, 0, 1);
-        var statusRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        var statusRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
         statusRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        savedPlayButton.Visible = false;
+        savedPlayButton.Enabled = false;
+        savedPlayButton.AccessibleName = "最後に保存した動画を再生";
+        savedPlayButton.Dock = DockStyle.Fill;
         savedFolderButton.Dock = DockStyle.Fill;
         savedFolderButton.AutoSize = false;
         savedFolderButton.Enabled = false;
         statusRow.Controls.Add(status, 0, 0);
-        statusRow.Controls.Add(savedFolderButton, 1, 0);
+        statusRow.Controls.Add(savedPlayButton, 1, 0);
+        statusRow.Controls.Add(savedFolderButton, 2, 0);
         root.Controls.Add(statusRow, 0, 2);
     }
 
@@ -248,6 +255,7 @@ internal sealed partial class MainForm : BrandedForm
             finally { await RestartPreviewAsync(); }
         };
         savedFolderButton.Click += (_, _) => Guard(OpenSavedFolder);
+        savedPlayButton.Click += (_, _) => Guard(() => CreateSavedPlayback()?.Show(this));
         inputSettingsButton.Click += async (_, _) =>
         {
             previewRevision++;
@@ -476,6 +484,7 @@ internal sealed partial class MainForm : BrandedForm
         foreach (var control in recordingOptions) control.Enabled = !value;
         exclusive.Enabled = !value && kind.SelectedIndex == 0;
         previewButton.Enabled = !value;
+        savedPlayButton.Enabled = !value && lastSavedVideo is not null;
         UpdateRecordButton();
     }
 
@@ -507,12 +516,29 @@ internal sealed partial class MainForm : BrandedForm
         if (!File.Exists(path)) throw new FileNotFoundException("選択したファイルが見つかりません。", path);
         if (!tsv)
         {
-            string? ffmpeg = FfmpegLocator.Find(settings.FfmpegPath);
-            if (ffmpeg is null) { status.Text = "動画再生には「設定」でFFmpegを指定してください。"; return; }
-            new MultiPlaybackForm(ffmpeg, [path]).Show(this);
+            CreatePlayback(path, autoPlay: false)?.Show(this);
             return;
         }
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    private MultiPlaybackForm? CreatePlayback(string path, bool autoPlay)
+    {
+        string? ffmpeg = FfmpegLocator.Find(settings.FfmpegPath);
+        if (ffmpeg is null) { status.Text = "動画再生には「設定」でFFmpegを指定してください。"; return null; }
+        return new MultiPlaybackForm(ffmpeg, [path]) { AutoPlay = autoPlay };
+    }
+
+    internal MultiPlaybackForm? CreateSavedPlayback()
+    {
+        if (busy || lastSavedVideo is null) return null;
+        if (!File.Exists(lastSavedVideo))
+        {
+            UpdateSavedVideo(null);
+            status.Text = "最後に保存した動画が見つかりません。";
+            return null;
+        }
+        return CreatePlayback(lastSavedVideo, autoPlay: true);
     }
     private void RenameSelected()
     {
@@ -520,6 +546,7 @@ internal sealed partial class MainForm : BrandedForm
         using var dialog = new RenameForm(Path.GetFileNameWithoutExtension(file.VideoPath));
         if (WithPreviewHidden(() => dialog.ShowDialog(this)) != DialogResult.OK) return;
         var path = RecordingFiles.Rename(file.VideoPath, dialog.NewBaseName);
+        if (IsLastSavedVideo(file.VideoPath)) UpdateSavedVideo(path);
         RefreshFiles(path); status.Text = "動画と対応する操作履歴の名前を変更しました。";
     }
     private void RecycleSelected()
@@ -527,7 +554,11 @@ internal sealed partial class MainForm : BrandedForm
         var file = SelectedFile(); if (file is null) return;
         if (WithPreviewHidden(() => MessageBox.Show(this, $"{file.Name}\n動画と対応する操作履歴を、ごみ箱へ移動しますか？", WindowTitle.Create("削除確認"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question)) != DialogResult.OK) return;
         try { RecordingFiles.Recycle(file.VideoPath); status.Text = "ごみ箱へ移動しました。"; }
-        finally { RefreshFiles(); }
+        finally
+        {
+            if (IsLastSavedVideo(file.VideoPath) && !File.Exists(file.VideoPath)) UpdateSavedVideo(null);
+            RefreshFiles();
+        }
     }
     private void OpenFolder()
     {
@@ -537,13 +568,25 @@ internal sealed partial class MainForm : BrandedForm
 
     private void SetSavedRecording(string videoPath, double duration)
     {
-        lastSavedVideo = Path.GetFullPath(videoPath);
+        UpdateSavedVideo(videoPath);
+        SavedRecordingDirectory = Path.GetDirectoryName(lastSavedVideo);
         savedFolderButton.Enabled = true;
         status.Text = $"保存完了: {Path.GetFileName(videoPath)}（{duration:F1}秒）";
         optionHelp.SetToolTip(status, null);
     }
 
-    internal string? SavedRecordingDirectory => lastSavedVideo is null ? null : Path.GetDirectoryName(lastSavedVideo);
+    internal string? SavedRecordingDirectory { get; private set; }
+
+    private bool IsLastSavedVideo(string path) =>
+        string.Equals(lastSavedVideo, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+
+    private void UpdateSavedVideo(string? path)
+    {
+        lastSavedVideo = path is null ? null : Path.GetFullPath(path);
+        savedPlayButton.Visible = lastSavedVideo is not null;
+        savedPlayButton.Enabled = !busy && lastSavedVideo is not null;
+        optionHelp.SetToolTip(savedPlayButton, Path.GetFileName(lastSavedVideo));
+    }
 
     private void OpenSavedFolder()
     {

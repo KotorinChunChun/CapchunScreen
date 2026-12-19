@@ -77,11 +77,37 @@ public static class UiTests
             check(failed && form.TopMost && Field<int>(form, "modalDepth") == 0, "ダイアログの失敗時も最前面とモーダル状態を復元する");
             form.TopMost = false;
             check(!Field<Button>(form, "savedFolderButton").Enabled && form.SavedRecordingDirectory is null, "保存前は保存先ボタンを無効にする");
-            string savedPath = Path.Combine(root, "実際の保存先", "検証.mp4");
+            var savedPlay = Field<Button>(form, "savedPlayButton");
+            check(!savedPlay.Enabled && form.CreateSavedPlayback() is null, "保存前は直前の動画を再生できない");
+            string savedPath = Path.Combine(root, "実際の保存先", $"検証{size.Width}.mp4");
+            Directory.CreateDirectory(Path.GetDirectoryName(savedPath)!);
+            File.WriteAllBytes(savedPath, []);
             typeof(MainForm).GetMethod("SetSavedRecording", PrivateInstance)!.Invoke(form, [savedPath, 32.6]);
-            typeof(MainForm).GetField("settings", PrivateInstance)!.SetValue(form, settings with { OutputDirectory = Path.Combine(root, "変更後の保存先") });
+            PerformLayoutTree(form);
+            CheckGeometry(form, $"{size.Width}×{size.Height}保存直後", check);
+            check(savedPlay.Enabled && savedPlay.Right <= Field<Button>(form, "savedFolderButton").Left,
+                "保存直後は保存先ボタンの左から再生できる");
+            // プレイヤーは構築のみ。非表示のままデコーダーを起動しない。
+            string stub = Path.Combine(root, "ffmpeg.exe");
+            File.WriteAllBytes(stub, []);
+            typeof(MainForm).GetField("settings", PrivateInstance)!.SetValue(form, settings with { OutputDirectory = Path.Combine(root, "変更後の保存先"), FfmpegPath = stub });
             check(Field<Button>(form, "savedFolderButton").Enabled && form.SavedRecordingDirectory == Path.GetDirectoryName(savedPath),
                 "保存先設定を変えても最後に保存した動画のフォルダーを保持する");
+            using var player = form.CreateSavedPlayback();
+            check(player is { AutoPlay: true } && Field<string>(form, "lastSavedVideo") == savedPath,
+                "設定変更後も直前の動画を自動再生するプレイヤーを準備する");
+            string nextPath = Path.ChangeExtension(savedPath, ".mkv");
+            File.WriteAllBytes(nextPath, []);
+            typeof(MainForm).GetMethod("SetSavedRecording", PrivateInstance)!.Invoke(form, [nextPath, 2.0]);
+            check(Field<ToolTip>(form, "optionHelp").GetToolTip(savedPlay) == Path.GetFileName(nextPath),
+                "連続保存後は最新ファイル名を表示する");
+            string renamed = RecordingFiles.Rename(nextPath, $"改名{size.Width}");
+            typeof(MainForm).GetMethod("UpdateSavedVideo", PrivateInstance)!.Invoke(form, [renamed]);
+            using var renamedPlayer = form.CreateSavedPlayback();
+            check(renamedPlayer is { AutoPlay: true } && Field<string>(form, "lastSavedVideo") == renamed, "改名後の動画を再生対象にする");
+            File.Delete(renamed);
+            check(form.CreateSavedPlayback() is null && !savedPlay.Enabled && form.SavedRecordingDirectory == Path.GetDirectoryName(savedPath),
+                "動画消失時は別の録画を開かず保存先操作を維持する");
         }
 
         using (var guide = new UnityCaptureGuideForm())
@@ -137,6 +163,35 @@ public static class UiTests
         CheckClosingRace(settings, new SettingsStore(Path.Combine(root, "closing-settings")), check);
         CheckClosingSaveFailure(settings, new SettingsStore(Path.Combine(root, "locked-settings")), check);
         check(!Directory.Exists(settings.OutputDirectory), "UI構造検査と終了処理で録画先を作成・録画しない");
+    }
+
+    internal static void CheckSavedPlayback(Action<bool, string> check, string output, string ffmpeg)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(output, $"direct-{Guid.NewGuid():N}")).FullName;
+        string path = Path.Combine(root, "保存直後.mp4");
+        var generation = Program.ProcessOutput(ffmpeg, ["-hide_banner", "-loglevel", "error", "-n",
+            "-f", "lavfi", "-i", "color=c=red:s=160x90:r=15:d=3", "-c:v", "libx264", "-threads", "1", path]);
+        WaitWithMessages(generation);
+        using var form = new MainForm(new SettingsStore(root),
+            new AppSettings { FfmpegPath = ffmpeg, OutputDirectory = root }, null, passive: true);
+        typeof(MainForm).GetMethod("SetSavedRecording", PrivateInstance)!.Invoke(form, [path, 3.0]);
+        using var player = form.CreateSavedPlayback() ?? throw new Exception("保存した動画のプレイヤーを準備できません。");
+        CreateHiddenHandle(player);
+        WaitWithMessages((Task)typeof(MultiPlaybackForm).GetMethod("LoadAsync", PrivateInstance)!.Invoke(player, null)!);
+        check(!player.Visible && (bool)typeof(MultiPlaybackForm).GetField("_allPlaying", PrivateInstance)!.GetValue(player)!,
+            "保存直後の合成MP4を実デコードし、画面を表示せず自動再生開始を確認");
+    }
+
+    private static void WaitWithMessages(Task task)
+    {
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            if (timeout.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException("保存動画の再生検査が完了しません。");
+            Application.DoEvents();
+            Thread.Sleep(5);
+        }
+        task.GetAwaiter().GetResult();
     }
 
     private static void CreateHiddenHandle(Form form)

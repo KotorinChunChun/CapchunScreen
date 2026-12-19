@@ -21,6 +21,14 @@ internal static class Program
             string version = ProductVersion.Current;
             var output = Argument(args, "--output") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, $"../../../../../dev/history/v{version}/logs", $"logic-{DateTime.Now:yyyyMMdd-HHmmss}"));
             Directory.CreateDirectory(output);
+            if (args.Contains("--ux-tests"))
+            {
+                UiTests.Run(Check, output);
+                if (Argument(args, "--ffmpeg") is { } decoder)
+                    UiTests.CheckSavedPlayback(Check, output, decoder);
+                Console.WriteLine($"結果: 成功 {passed} / 失敗 {failed}");
+                return failed == 0 ? 0 : 1;
+            }
             if (args.Contains("--version-tests"))
             {
                 VersionTests.Run(output, Argument(args, "--expected-version") ?? version, Check);
