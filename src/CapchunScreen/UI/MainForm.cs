@@ -56,6 +56,7 @@ internal sealed partial class MainForm : BrandedForm
     private bool closing;
     private bool previewReady;
     private bool refreshingTargets;
+    private bool needsTargetSelection;
     private int previewRevision;
 
     private readonly bool passive;
@@ -202,10 +203,22 @@ internal sealed partial class MainForm : BrandedForm
 
     private void WireEvents()
     {
-        kind.SelectedIndexChanged += async (_, _) => { exclusive.Enabled = kind.SelectedIndex == 0; RefreshTargets(); await RestartPreviewAsync(); };
-        filter.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); };
+        kind.SelectedIndexChanged += async (_, _) =>
+        {
+            exclusive.Enabled = kind.SelectedIndex == 0;
+            needsTargetSelection = false;
+            RefreshTargets();
+            await RestartPreviewAsync();
+        };
+        filter.TextChanged += (_, _) => { filterTimer.Stop(); filterTimer.Start(); UpdateRecordButton(); };
         filterTimer.Tick += async (_, _) => { RefreshTargets(); await RestartPreviewAsync(); };
-        target.SelectedIndexChanged += async (_, _) => { if (!refreshingTargets) await RestartPreviewAsync(); };
+        target.SelectedIndexChanged += async (_, _) =>
+        {
+            if (refreshingTargets) return;
+            needsTargetSelection = target.SelectedItem is null;
+            UpdateRecordButton();
+            await RestartPreviewAsync();
+        };
         exclusive.CheckedChanged += async (_, _) => await RestartPreviewAsync();
         refreshButton.Click += async (_, _) => { RefreshTargets(); await RestartPreviewAsync(); };
         thumbnailButton.Click += async (_, _) => await OpenThumbnailPickerAsync();
@@ -264,19 +277,42 @@ internal sealed partial class MainForm : BrandedForm
 
     private void RefreshTargets()
     {
+        var selectedKind = kind.SelectedIndex == 0 ? CaptureKind.Window : CaptureKind.Monitor;
+        var previous = target.SelectedItem as CaptureTarget;
+        LoadTargets(selectedKind, previous?.Kind == selectedKind ? previous.Id : null);
+    }
+
+    private void LoadTargets(CaptureKind selectedKind, string? selectedId)
+    {
+        try
+        {
+            ApplyTargets(CaptureCatalog.GetTargets(selectedKind, filter.Text, includeMinimized: true), selectedId);
+        }
+        catch (Exception error)
+        {
+            ApplyTargets([], selectedId);
+            ShowError(error);
+        }
+    }
+
+    private void ApplyTargets(IReadOnlyList<CaptureTarget> candidates, string? selectedId)
+    {
         // 現在の検索文字で取得するため、待機中の遅延更新は不要になる。
         filterTimer.Stop();
         refreshingTargets = true;
         try
         {
-            string? previous = (target.SelectedItem as CaptureTarget)?.Id;
             target.Items.Clear();
-            target.Items.AddRange(CaptureCatalog.GetTargets(kind.SelectedIndex == 0 ? CaptureKind.Window : CaptureKind.Monitor, filter.Text, includeMinimized: true).Cast<object>().ToArray());
-            target.SelectedItem = target.Items.Cast<CaptureTarget>().FirstOrDefault(t => t.Id == previous);
-            if (target.SelectedIndex < 0 && target.Items.Count > 0) target.SelectedIndex = 0;
+            target.Items.AddRange(candidates.Cast<object>().ToArray());
+            // 消失後は検索を解除しても別の対象で録画を開始させない。
+            if (selectedId is not null)
+            {
+                target.SelectedItem = candidates.FirstOrDefault(t => t.Id == selectedId);
+                needsTargetSelection = target.SelectedIndex < 0;
+            }
+            else if (!needsTargetSelection && candidates.Count > 0) target.SelectedIndex = 0;
         }
-        catch (Exception error) { ShowError(error); }
-        finally { refreshingTargets = false; }
+        finally { refreshingTargets = false; UpdateRecordButton(); }
     }
 
     private async Task RestartPreviewAsync()
@@ -303,8 +339,7 @@ internal sealed partial class MainForm : BrandedForm
             if (WithPreviewHidden(() => picker.ShowDialog(this)) == DialogResult.OK && picker.SelectedEntry is { } selected)
             {
                 filter.Text = picker.FilterText;
-                RefreshTargets();
-                target.SelectedItem = target.Items.Cast<CaptureTarget>().FirstOrDefault(item => item.Id == selected.Id);
+                LoadTargets(selectedKind, selected.Id);
                 if (target.SelectedItem is null) status.Text = "選んだ対象は終了しました。選び直してください。";
             }
         }
@@ -383,7 +418,7 @@ internal sealed partial class MainForm : BrandedForm
         {
             recordingCancellation.Cancel(); recordButton.Enabled = false; status.Text = "停止・保存完了を待っています…"; return;
         }
-        if (busy || target.SelectedItem is not CaptureTarget selected) return;
+        if (busy || filterTimer.Enabled || target.SelectedItem is not CaptureTarget selected) return;
         settings = ReadValues();
         string? ffmpeg = FfmpegLocator.Find(settings.FfmpegPath);
         if (ffmpeg is null) { status.Text = "FFmpegが見つかりません。「設定」からffmpeg.exeを指定してください。"; return; }
@@ -440,8 +475,13 @@ internal sealed partial class MainForm : BrandedForm
         busy = value;
         foreach (var control in recordingOptions) control.Enabled = !value;
         exclusive.Enabled = !value && kind.SelectedIndex == 0;
-        previewButton.Enabled = !value; recordButton.Enabled = true;
+        previewButton.Enabled = !value;
+        UpdateRecordButton();
     }
+
+    private void UpdateRecordButton() =>
+        recordButton.Enabled = busy ? recordingCancellation is { IsCancellationRequested: false }
+            : !filterTimer.Enabled && target.SelectedItem is CaptureTarget;
 
     private void RefreshFiles() => RefreshFiles(null);
     private void RefreshFiles(string? selectedPath)
