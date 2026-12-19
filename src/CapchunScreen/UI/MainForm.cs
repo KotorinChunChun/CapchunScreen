@@ -447,7 +447,7 @@ internal sealed partial class MainForm : BrandedForm
             using var source = CaptureFactory.Create(selected, settings.ExclusiveWindow, desktopAccess);
             using var input = settings.RecordInput ? new InputMonitor(settings.IncludePlainKeys, settings.InputRecordOverrides, desktopAccess) : null;
             recordButton.Text = "■ 録画停止";
-            status.Text = settings.RecordMicrophone ? "録画中・マイク音声あり  /  Ctrl+Shift+F9で停止" : "録画中  /  Ctrl+Shift+F9で停止";
+            ShowRecordingStatus();
             recordingClock.Restart();
             var result = await new RecordingSession().RunAsync(source, input, selected.WindowHandle,
                 new RecordingOptions { OutputDirectory = settings.OutputDirectory, FfmpegPath = ffmpeg,
@@ -619,8 +619,30 @@ internal sealed partial class MainForm : BrandedForm
     {
         base.OnHandleCreated(e);
         if (passive) return; // 連携テストではグローバルホットキーを取得しない。
-        hotkeyRegistered = RegisterHotKey(Handle, 1, 0x4000 | 0x2 | 0x4, (uint)Keys.F9);
-        if (!hotkeyRegistered) status.Text = "Ctrl+Shift+F9は他のアプリで使用中です。画面の録画ボタンを使用してください。";
+        bool registered = RegisterHotKey(Handle, 1, 0x4000 | 0x2 | 0x4, (uint)Keys.F9);
+        SetHotkeyState(registered, registered ? 0 : Marshal.GetLastWin32Error());
+    }
+
+    private void SetHotkeyState(bool registered, int error)
+    {
+        hotkeyRegistered = registered;
+        const int alreadyRegistered = 1409;
+        string? reason = registered ? null : error == alreadyRegistered
+            ? "Ctrl+Shift+F9は他のアプリで使用中です。"
+            : "Ctrl+Shift+F9を登録できませんでした。";
+        optionHelp.SetToolTip(recordButton, reason);
+        recordButton.AccessibleDescription = reason;
+        if (recordingClock.IsRunning && recordingCancellation is { IsCancellationRequested: false })
+            ShowRecordingStatus();
+        else if (!registered && !busy)
+            status.Text = reason + "画面の録画ボタンを使用してください。";
+    }
+
+    private void ShowRecordingStatus()
+    {
+        string recording = settings.RecordMicrophone ? "録画中・マイク音声あり" : "録画中";
+        string stop = hotkeyRegistered ? "Ctrl+Shift+F9で停止" : "画面の「録画停止」ボタンで停止";
+        status.Text = $"{recording}  /  {stop}";
     }
     protected override void OnHandleDestroyed(EventArgs e)
     {

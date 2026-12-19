@@ -128,6 +128,7 @@ public static class UiTests
         }
 
         PreviewSelectionTests.Run(check, root);
+        CheckStopHints(settings, root, check);
 
         using (var dialog = new SettingsForm(settings))
         {
@@ -163,6 +164,33 @@ public static class UiTests
         CheckClosingRace(settings, new SettingsStore(Path.Combine(root, "closing-settings")), check);
         CheckClosingSaveFailure(settings, new SettingsStore(Path.Combine(root, "locked-settings")), check);
         check(!Directory.Exists(settings.OutputDirectory), "UI構造検査と終了処理で録画先を作成・録画しない");
+    }
+
+    private static void CheckStopHints(AppSettings settings, string root, Action<bool, string> check)
+    {
+        foreach (bool microphone in new[] { false, true })
+        {
+            using var form = new MainForm(new SettingsStore(root), settings with { RecordMicrophone = microphone }, null, passive: true);
+            var status = Field<Label>(form, "status");
+            var button = Field<Button>(form, "recordButton");
+            var help = Field<ToolTip>(form, "optionHelp");
+            void Simulate(bool registered, int error)
+            {
+                typeof(MainForm).GetMethod("SetHotkeyState", PrivateInstance)!.Invoke(form, [registered, error]);
+                status.Text = "プレビュー中";
+                typeof(MainForm).GetMethod("ShowRecordingStatus", PrivateInstance)!.Invoke(form, null);
+            }
+            Simulate(false, 1409);
+            check(!status.Text.Contains("F9") && status.Text.Contains("録画停止") &&
+                status.Text.Contains("マイク") == microphone && help.GetToolTip(button)?.Contains("使用中") == true,
+                $"競合時は画面の停止ボタンと競合理由を案内（マイク={microphone}）");
+            Simulate(true, 0);
+            check(status.Text.Contains("Ctrl+Shift+F9で停止") && status.Text.Contains("マイク") == microphone &&
+                string.IsNullOrEmpty(help.GetToolTip(button)), "登録成功時の停止案内はキーを示し古い警告を消す");
+            Simulate(false, 5);
+            check(!status.Text.Contains("F9") && button.AccessibleDescription?.Contains("登録できません") == true,
+                "競合以外の登録失敗では停止案内にキーを出さず原因を決めつけない");
+        }
     }
 
     internal static void CheckSavedPlayback(Action<bool, string> check, string output, string ffmpeg)
