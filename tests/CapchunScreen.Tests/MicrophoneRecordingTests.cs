@@ -112,8 +112,11 @@ internal static class MicrophoneRecordingTests
             BinaryPrimitives.WriteInt16LittleEndian(tone.AsSpan(i * 2), (short)(12000 * Math.Sin(2 * Math.PI * 1000 * i / Rate)));
         timeline.WritePacket(timeline.Origin - TimeSpan.FromSeconds(.12).Ticks, tone.Length / 2, tone);
         timeline.WritePacket(timeline.Origin + TimeSpan.FromSeconds(ToneStart).Ticks, tone.Length / 2, tone);
-        timeline.WritePacket(timeline.Origin + TimeSpan.FromSeconds(.9).Ticks, tone.Length / 2, tone);
         token.WaitHandle.WaitOne();
+        // 手動停止が0.9秒を超える場合も、停止後のパケットで切り捨てを検査する。
+        long afterStop = (long)((Int128)System.Diagnostics.Stopwatch.GetTimestamp() *
+            TimeSpan.TicksPerSecond / System.Diagnostics.Stopwatch.Frequency);
+        timeline.WritePacket(afterStop, tone.Length / 2, tone);
     }
 
     private static int Amplitude(byte[] pcm, double from, double to)
