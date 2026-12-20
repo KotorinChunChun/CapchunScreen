@@ -79,6 +79,15 @@ internal static class Program
                     RequireGreen(exclusive.Image, "他窓が重なったWGC");
                     exclusive.Image.Save(Path.Combine(directory, "wgc-occluded.png"), ImageFormat.Png);
                 }
+                // 合成前の窓色と、表示環境の色変換を経たデスクトップの色を別々に照合する。
+                var cover = new CaptureTarget("cover", occluder.Text, CaptureKind.Window, occluder.Handle, occluder.Bounds);
+                using (var coverSource = CaptureFactory.Create(cover, true, guard))
+                using (var raw = await Task.Run(() => coverSource.Capture(cancellation.Token)))
+                {
+                    var magenta = raw.Image.GetPixel(raw.Image.Width / 2, raw.Image.Height / 2);
+                    if (magenta.R < 180 || magenta.B < 180 || magenta.G > 100)
+                        throw new InvalidDataException($"対照窓のWGCがマゼンタではありません: {magenta}");
+                }
                 using (var desktop = CaptureFactory.Create(captureTarget, false, guard))
                 using (var frame = desktop.Capture(cancellation.Token))
                 {
@@ -86,7 +95,15 @@ internal static class Program
                     if (overlap.IsEmpty) throw new InvalidDataException("GDI対照用の2窓が重なっていません。");
                     var color = frame.Image.GetPixel(overlap.Left - frame.Bounds.Left + overlap.Width / 2,
                         overlap.Top - frame.Bounds.Top + overlap.Height / 2);
-                    if (color.R < 180 || color.B < 180 || color.G > 100)
+                    // 対照窓の別の点と、重なっていない緑の領域でも画面上の色を独立に確認する。
+                    using var reference = new Bitmap(1, 1, PixelFormat.Format32bppRgb);
+                    using (var graphics = Graphics.FromImage(reference))
+                        graphics.CopyFromScreen(overlap.Left + 30, overlap.Top + 30, 0, 0, reference.Size);
+                    var expected = reference.GetPixel(0, 0);
+                    var background = frame.Image.GetPixel(25, 25);
+                    Console.WriteLine($"GDI 重なり={color} 対照点={expected} 背景={background}");
+                    if (color.ToArgb() != expected.ToArgb() || color.R - color.G < 100 || color.B - color.G < 100 ||
+                        Math.Abs(color.R - color.B) > 10 || background.G <= Math.Max(background.R, background.B))
                         throw new InvalidDataException($"GDI対照画像に重ねた窓がありません: {color} / 取得範囲: {frame.Bounds} / 重ねた窓: {occluder.Bounds}");
                     frame.Image.Save(Path.Combine(directory, "gdi-occluded.png"), ImageFormat.Png);
                 }
